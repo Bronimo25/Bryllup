@@ -12,3 +12,15 @@ create table if not exists public.bryllup_lokationer (
 alter table public.bryllup_lokationer enable row level security;
 create policy "allowed users all bryllup_lokationer" on public.bryllup_lokationer
   for all to authenticated using (is_allowed_user()) with check (is_allowed_user());
+
+-- Migration bryllup_billeder_rangering (2026-12-20)
+alter table public.bryllup_lokationer
+  add column if not exists billeder text[] not null default '{}',
+  add column if not exists rangering int;
+-- Offentlig storage-bucket "bryllup" (læsning via public URL, upload/ret/slet kun for is_allowed_user()).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('bryllup', 'bryllup', true, 10485760, array['image/jpeg','image/png','image/webp','image/gif','image/heic'])
+on conflict (id) do nothing;
+create policy "bryllup upload" on storage.objects for insert to authenticated with check (bucket_id = 'bryllup' and is_allowed_user());
+create policy "bryllup update" on storage.objects for update to authenticated using (bucket_id = 'bryllup' and is_allowed_user());
+create policy "bryllup delete" on storage.objects for delete to authenticated using (bucket_id = 'bryllup' and is_allowed_user());

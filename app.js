@@ -10,6 +10,8 @@
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const safeUrl = (u) => /^https?:\/\//i.test(u || "") ? u : "";
+  const imgUrl = (u) => /^(https?:\/\/|data:image\/)/i.test(u || "") ? u : "";
+  const billeder = (l) => (l.billeder || []).filter(imgUrl);
 
   // ---------- Datalag ----------
   const sb = cfg.supabaseUrl && cfg.supabaseKey && window.supabase
@@ -20,7 +22,7 @@
     async list() {
       let d = JSON.parse(localStorage.getItem(this.key) || "null");
       if (!d) {
-        d = window.SEED_LOKATIONER.map((l) => ({ ...l, id: crypto.randomUUID() }));
+        d = window.SEED_LOKATIONER.map((l, i) => ({ billeder: [], ...l, rangering: i + 1, id: crypto.randomUUID() }));
         localStorage.setItem(this.key, JSON.stringify(d));
       }
       return d;
@@ -34,6 +36,14 @@
     async remove(id) {
       const d = (await this.list()).filter((x) => x.id !== id);
       localStorage.setItem(this.key, JSON.stringify(d));
+    },
+    async setRanks(ids) {
+      const d = await this.list();
+      d.forEach((x) => (x.rangering = ids.indexOf(x.id) + 1 || x.rangering));
+      localStorage.setItem(this.key, JSON.stringify(d));
+    },
+    async upload(file) {
+      return (await resize(file, 900)).dataUrl;
     }
   };
 
@@ -45,7 +55,7 @@
     },
     async save(lok) {
       const row = {};
-      FELTER.forEach((f) => (row[f] = lok[f]));
+      [...FELTER, "billeder", "rangering"].forEach((f) => (row[f] = lok[f]));
       if (lok.id) row.updated_at = new Date().toISOString();
       const q = lok.id ? sb.from("bryllup_lokationer").update(row).eq("id", lok.id) : sb.from("bryllup_lokationer").insert(row);
       const { error } = await q;
@@ -54,8 +64,39 @@
     async remove(id) {
       const { error } = await sb.from("bryllup_lokationer").delete().eq("id", id);
       if (error) throw error;
+    },
+    async setRanks(ids) {
+      const res = await Promise.all(ids.map((id, i) =>
+        sb.from("bryllup_lokationer").update({ rangering: i + 1 }).eq("id", id)));
+      const err = res.find((r) => r.error);
+      if (err) throw err.error;
+    },
+    async upload(file) {
+      const { blob } = await resize(file, 1600);
+      const path = "lokationer/" + crypto.randomUUID() + ".jpg";
+      const { error } = await sb.storage.from("bryllup").upload(path, blob, { contentType: "image/jpeg" });
+      if (error) throw error;
+      return sb.storage.from("bryllup").getPublicUrl(path).data.publicUrl;
     }
   };
+
+  // Skalerer et billede ned og konverterer til JPEG før upload.
+  function resize(file, max) {
+    return new Promise((ok, fail) => {
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        const dataUrl = c.toDataURL("image/jpeg", 0.82);
+        c.toBlob((blob) => ok({ blob, dataUrl }), "image/jpeg", 0.82);
+        URL.revokeObjectURL(img.src);
+      };
+      img.onerror = () => fail(new Error("Kunne ikke læse billedet"));
+      img.src = URL.createObjectURL(file);
+    });
+  }
 
   const store = remoteStore || localStore;
 
@@ -97,6 +138,7 @@
       .filter((l) => !f || l.status === f)
       .slice()
       .sort((a, b) => {
+        if (s === "rangering") return (a.rangering ?? 9999) - (b.rangering ?? 9999);
         if (s === "navn") return a.navn.localeCompare(b.navn, "da");
         if (s === "vurdering") return (b.vurdering || 0) - (a.vurdering || 0);
         if (s === "vaerelser") return (b.vaerelser || 0) - (a.vaerelser || 0);
@@ -121,10 +163,12 @@
       const adv = Calc.advarsler(l, gaester);
       const el = document.createElement("article");
       el.className = "card lok " + (l.status === "Fravalgt" ? "dim" : "");
+      const cover = billeder(l)[0];
       el.innerHTML = `
+        ${cover ? `<img class="cover" src="${esc(cover)}" alt="" loading="lazy">` : ""}
         <div class="lok-head">
           <div>
-            <h3>${esc(l.navn)}</h3>
+            <h3><span class="rank">#${rangNr(l)}</span> ${esc(l.navn)}</h3>
             <div class="sub">${esc(l.omraade)} · <span class="pill">${esc(l.status || "Idé")}</span> ${"★".repeat(l.vurdering || 0)}</div>
           </div>
           <label class="pick" title="Vis i sammenligning"><input type="checkbox" ${fravalgtISammenligning.has(l.id) ? "" : "checked"}></label>
@@ -147,8 +191,12 @@
           ${l.telefon ? `<a href="tel:${esc(l.telefon)}">Ring</a>` : ""}
           ${l.email ? `<a href="mailto:${esc(l.email)}">Mail</a>` : ""}
           <button class="link edit">Redigér</button>
+          <span class="spacer"></span>
+          <button class="mv" data-d="-1" title="Rangér højere">▲</button><button class="mv" data-d="1" title="Rangér lavere">▼</button>
         </div>`;
       el.querySelector(".edit").onclick = () => openEditor(l);
+      if (cover) el.querySelector(".cover").onclick = () => openLightbox(l);
+      el.querySelectorAll(".mv").forEach((b) => (b.onclick = () => flyt(l.id, Number(b.dataset.d))));
       el.querySelector(".pick input").onchange = (e) => togglePick(l.id, e.target.checked);
       list.appendChild(el);
     }
@@ -160,16 +208,20 @@
     $("#count").textContent = `(${rows.length})`;
     const n = (v) => (v === null || v === undefined || v === "" ? "–" : Calc.kr(Calc.num(v)));
     const head = `<thead><tr>
-      <th title="Vis i sammenligning">☑</th><th>Navn</th><th>Status</th><th>★</th>
+      <th title="Vis i sammenligning">☑</th><th title="Vores rangering">#</th><th></th><th>Navn</th><th>Status</th><th>★</th>
       <th class="r">Pris/pers</th><th class="r">Tillæg<br>/pers</th><th class="r">Leje</th><th class="r">Faste<br>tillæg</th>
       <th class="r">Total ved ${gaester}</th><th>Af budget</th><th class="r">Værelser</th><th>Værelses-<br>pris</th>
       <th>Fre</th><th>Søn</th><th>Links</th></tr></thead>`;
+    const kanTraekke = $("#sort").value === "rangering" && !$("#filter-status").value;
     const body = rows.map((l) => {
       const t = Calc.total(l, gaester), k = budgetKlasse(t);
       const pct = t === null ? 0 : Math.min(100, (t / cfg.budget) * 100);
       const adv = Calc.advarsler(l, gaester);
-      return `<tr data-id="${esc(l.id)}" class="${l.status === "Fravalgt" ? "dim" : ""}" title="${esc(l.noter)}">
+      return `<tr data-id="${esc(l.id)}" ${kanTraekke ? 'draggable="true"' : ""} class="${l.status === "Fravalgt" ? "dim" : ""}" title="${esc(l.noter)}">
         <td><input type="checkbox" class="pick" ${fravalgtISammenligning.has(l.id) ? "" : "checked"}></td>
+        <td class="rankcell">${kanTraekke ? '<span class="handle" title="Træk for at ændre rækkefølge">⠿</span>' : ""}<b>${rangNr(l)}</b>
+          <span class="mvs"><button class="mv" data-d="-1" title="Rangér højere">▲</button><button class="mv" data-d="1" title="Rangér lavere">▼</button></span></td>
+        <td>${billeder(l)[0] ? `<img class="thumb" src="${esc(billeder(l)[0])}" alt="" loading="lazy">${billeder(l).length > 1 ? `<small class="muted">+${billeder(l).length - 1}</small>` : ""}` : '<span class="thumb empty"></span>'}</td>
         <td class="name">${esc(l.navn)}${adv.length ? ` <span class="warn-dot" title="${esc(adv.join(" · "))}">!</span>` : ""}<div class="sub">${esc(l.omraade)}</div></td>
         <td><span class="pill">${esc(l.status || "Idé")}</span></td>
         <td>${"★".repeat(l.vurdering || 0)}</td>
@@ -192,10 +244,93 @@
     tbl.innerHTML = head + `<tbody>${body}</tbody>`;
     tbl.querySelectorAll("tbody tr").forEach((tr) => {
       const l = lokationer.find((x) => String(x.id) === tr.dataset.id);
-      tr.onclick = (e) => { if (!e.target.closest("a, input")) openEditor(l); };
+      tr.onclick = (e) => {
+        if (e.target.closest("a, input, button")) return;
+        if (e.target.closest(".thumb:not(.empty)")) return openLightbox(l);
+        openEditor(l);
+      };
       tr.querySelector(".pick").onchange = (e) => togglePick(l.id, e.target.checked);
+      tr.querySelectorAll(".mv").forEach((b) => (b.onclick = () => flyt(l.id, Number(b.dataset.d))));
+      if (kanTraekke) {
+        tr.ondragstart = (e) => { traekId = l.id; tr.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; };
+        tr.ondragend = () => tr.classList.remove("dragging");
+        tr.ondragover = (e) => { e.preventDefault(); tr.classList.add("drop"); };
+        tr.ondragleave = () => tr.classList.remove("drop");
+        tr.ondrop = (e) => { e.preventDefault(); tr.classList.remove("drop"); if (traekId && traekId !== l.id) placer(traekId, l.id); };
+      }
     });
   }
+
+  // ---------- Rangering ----------
+  let traekId = null;
+  function rangOrden() {
+    return lokationer.slice().sort((a, b) => (a.rangering ?? 9999) - (b.rangering ?? 9999) || a.navn.localeCompare(b.navn, "da"));
+  }
+  function rangNr(l) { return rangOrden().findIndex((x) => x.id === l.id) + 1; }
+
+  async function gemRang(orden) {
+    orden.forEach((x, i) => (x.rangering = i + 1));
+    render();
+    try { await store.setRanks(orden.map((x) => x.id)); }
+    catch (err) { alert("Kunne ikke gemme rangering: " + err.message); reload(); }
+  }
+  function flyt(id, d) {
+    const o = rangOrden(), i = o.findIndex((x) => x.id === id), j = i + d;
+    if (j < 0 || j >= o.length) return;
+    [o[i], o[j]] = [o[j], o[i]];
+    gemRang(o);
+  }
+  function placer(fraId, tilId) {
+    const o = rangOrden(), fra = o.findIndex((x) => x.id === fraId);
+    const [x] = o.splice(fra, 1);
+    o.splice(o.findIndex((y) => y.id === tilId) + (fra <= o.findIndex((y) => y.id === tilId) ? 1 : 0), 0, x);
+    gemRang(o);
+  }
+
+  // ---------- Billeder ----------
+  const lb = () => $("#lightbox");
+  function openLightbox(l) {
+    const b = billeder(l);
+    if (!b.length) return;
+    let i = 0;
+    const vis = () => {
+      $("#lb-img").src = b[i];
+      $("#lb-title").textContent = `${l.navn} · ${i + 1}/${b.length}`;
+      $("#lb-strip").innerHTML = b.map((u, k) => `<img src="${esc(u)}" class="${k === i ? "on" : ""}" data-k="${k}">`).join("");
+      $("#lb-strip").querySelectorAll("img").forEach((im) => (im.onclick = () => { i = Number(im.dataset.k); vis(); }));
+    };
+    $("#lb-prev").onclick = () => { i = (i - 1 + b.length) % b.length; vis(); };
+    $("#lb-next").onclick = () => { i = (i + 1) % b.length; vis(); };
+    lb().onkeydown = (e) => { if (e.key === "ArrowLeft") $("#lb-prev").click(); if (e.key === "ArrowRight") $("#lb-next").click(); };
+    vis();
+    lb().showModal();
+  }
+
+  let redBilleder = [];
+  function renderGalleri() {
+    $("#galleri").innerHTML = redBilleder.length
+      ? redBilleder.map((u, i) => `<figure><img src="${esc(u)}" alt="">
+          ${i === 0 ? '<span class="tag">Forside</span>' : `<button type="button" class="g-first" data-i="${i}" title="Gør til forsidebillede">★</button>`}
+          <button type="button" class="g-del" data-i="${i}" title="Fjern">×</button></figure>`).join("")
+      : '<p class="hint">Ingen billeder endnu.</p>';
+    $("#galleri").querySelectorAll(".g-del").forEach((b) => (b.onclick = () => { redBilleder.splice(Number(b.dataset.i), 1); renderGalleri(); }));
+    $("#galleri").querySelectorAll(".g-first").forEach((b) => (b.onclick = () => { const [x] = redBilleder.splice(Number(b.dataset.i), 1); redBilleder.unshift(x); renderGalleri(); }));
+  }
+  $("#img-file").onchange = async (e) => {
+    const files = [...e.target.files];
+    $("#img-status").textContent = `Uploader ${files.length}…`;
+    for (const f of files) {
+      try { redBilleder.push(await store.upload(f)); renderGalleri(); }
+      catch (err) { alert("Upload fejlede: " + err.message); }
+    }
+    $("#img-status").textContent = "";
+    e.target.value = "";
+  };
+  $("#img-add").onclick = () => {
+    const u = $("#img-url").value.trim();
+    if (!safeUrl(u)) return alert("Indsæt et link der starter med https://");
+    redBilleder.push(u); $("#img-url").value = ""; renderGalleri();
+  };
 
   function togglePick(id, on) {
     if (on) fravalgtISammenligning.delete(id); else fravalgtISammenligning.add(id);
@@ -224,7 +359,7 @@
       ["Vurdering", (l) => "★".repeat(l.vurdering || 0) || "–"]
     ];
     $("#compare").innerHTML = rows.length
-      ? `<thead><tr><th></th>${rows.map((l) => `<th>${esc(l.navn)}</th>`).join("")}</tr></thead>
+      ? `<thead><tr><th></th>${rows.map((l) => `<th>${billeder(l)[0] ? `<img class="cmp-img" src="${esc(billeder(l)[0])}" alt="">` : ""}#${rangNr(l)} ${esc(l.navn)}</th>`).join("")}</tr></thead>
          <tbody>${linjer.map(([h, f]) => `<tr><th>${h}</th>${rows.map((l) => `<td>${f(l)}</td>`).join("")}</tr>`).join("")}</tbody>`
       : "<tr><td>Ingen steder valgt.</td></tr>";
   }
@@ -237,6 +372,8 @@
     redigerer = l || null;
     $("#edit-title").textContent = l ? "Redigér lokation" : "Ny lokation";
     $("#delete").hidden = !l;
+    redBilleder = l ? billeder(l).slice() : [];
+    renderGalleri();
     for (const f of FELTER) {
       const v = l ? l[f] : (f === "status" ? "Idé" : "");
       form.elements[f].value = v === null || v === undefined ? "" : String(v);
@@ -246,7 +383,8 @@
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const lok = redigerer ? { ...redigerer } : {};
+    const lok = redigerer ? { ...redigerer } : { rangering: lokationer.length + 1 };
+    lok.billeder = redBilleder.slice();
     for (const f of FELTER) {
       const v = form.elements[f].value.trim();
       if (TAL.includes(f)) lok[f] = v === "" ? null : Number(v);
@@ -261,6 +399,7 @@
   });
 
   $("#cancel").onclick = () => dlg.close();
+  $("#lb-close").onclick = () => lb().close();
   $("#delete").onclick = async () => {
     if (!redigerer || !confirm(`Slet ${redigerer.navn}?`)) return;
     try { await store.remove(redigerer.id); dlg.close(); await reload(); }
