@@ -110,6 +110,7 @@
       <h2 id="edit-title">Lokation</h2>
       <label>Navn <input name="navn" required></label>
       <label>Område <input name="omraade"></label>
+      <label>Land <input name="land" placeholder="Danmark"></label>
       <label>Status <select name="status"></select></label>
       <label>Prisår (året priserne gælder for) <input name="prisaar" type="number" inputmode="numeric" min="2020" max="2035" placeholder="fx 2027"></label>
       <fieldset class="gal-field">
@@ -138,6 +139,12 @@
         <div class="row">
           <label>Værelser <input name="vaerelser" type="number" inputmode="numeric" min="0"></label>
           <label>Værelsespris <input name="vaerelsespris"></label>
+        </div>
+        <label>Rejse og transport for gæster <input name="gaeste_transport" placeholder="fx flyrejse, transport fra lufthavn"></label>
+        <label>Vielsesform <input name="vielsesform" placeholder="juridisk, symbolsk eller ikke oplyst"></label>
+        <div class="row">
+          <label>Valuta i kilden <input name="valuta" placeholder="DKK"></label>
+          <label>Oprindelig pris <input name="original_pris" placeholder="fx 279 PLN/pers"></label>
         </div>
         <div class="row">
           <label>Fredag mulig <select name="fredag"><option value="">?</option><option value="true">Ja</option><option value="false">Nej</option></select></label>
