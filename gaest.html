@@ -6,17 +6,18 @@
   <meta name="robots" content="noindex">
   <title>Vi skal giftes</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500&display=swap">
   <style>
-    :root { --ink: #2b2523; --muted: #7d726f; --accent: #7a5c58; --bg: #faf7f5; --line: #ece4e0; }
+    :root { --ink: #2e2624; --muted: #8a7d78; --accent: #b5837a; --bg: #f5efeb; --line: #ece2dc; }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); line-height: 1.6; }
+    body { margin: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); line-height: 1.6; }
     header { text-align: center; padding: 70px 20px 50px; background: linear-gradient(180deg, #efe4df, var(--bg)); }
-    header h1 { font-family: Georgia, serif; font-weight: 400; font-size: clamp(2.2rem, 6vw, 3.6rem); margin: 0; color: var(--accent); }
-    header .navne { font-family: Georgia, serif; font-size: 1.4rem; margin-top: 6px; }
+    header h1 { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 400; font-size: clamp(2.2rem, 6vw, 3.6rem); margin: 0; color: var(--accent); }
+    header .navne { font-family: "Cormorant Garamond", Georgia, serif; font-size: 1.4rem; margin-top: 6px; }
     header .dato { letter-spacing: .15em; text-transform: uppercase; font-size: .9rem; color: var(--muted); margin-top: 14px; }
     main { max-width: 760px; margin: 0 auto; padding: 0 20px 80px; }
     section { margin-top: 44px; }
-    h2 { font-family: Georgia, serif; font-weight: 400; color: var(--accent); border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+    h2 { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 400; color: var(--accent); border-bottom: 1px solid var(--line); padding-bottom: 6px; }
     p { white-space: pre-line; }
     .dag { margin-top: 18px; }
     .dag h3 { margin: 0 0 6px; font-size: 1rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
@@ -28,6 +29,22 @@
     .info span { display: block; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
     a { color: var(--accent); }
     .tom { text-align: center; color: var(--muted); padding: 80px 20px; }
+    .hint { color: var(--muted); font-size: .9rem; }
+    .ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; margin-top: 12px; }
+    .gave { background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 6px 24px rgba(120,80,70,.08); }
+    .gave.taget { opacity: .6; }
+    .g-img { height: 150px; background: #f3e4df center / cover no-repeat; display: grid; place-items: center; font-size: 2.4rem; }
+    .g-body { padding: 12px 16px 16px; }
+    .g-body h3 { margin: 0; font-family: "Cormorant Garamond", Georgia, serif; font-size: 1.3rem; }
+    .g-body p { margin: 4px 0; white-space: normal; }
+    .meta { color: var(--muted); font-size: .85rem; }
+    .res { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    .res input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; }
+    .res input[name=navn] { flex: 1 1 100%; }
+    .res input[type=number] { flex: 0 0 70px; }
+    .res button { flex: 1; }
+    .res button { padding: 8px 14px; border: 0; border-radius: 999px; background: var(--accent); color: #fff; font: inherit; cursor: pointer; }
+    .msg { color: #6f9a7c; font-size: .85rem; }
   </style>
 </head>
 <body>
@@ -40,20 +57,25 @@
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     const link = (t) => /^https?:\/\/\S+$/i.test(t || "") ? `<a href="${esc(t)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t);
     const side = document.getElementById("side");
-    let info = null, program = [];
+    let info = null, program = [], oensker = [], resv = [], sb = null;
     try {
       if (cfg.supabaseUrl && window.supabase) {
-        const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey);
-        const [a, b] = await Promise.all([
+        sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey);
+        const [a, b, c, d] = await Promise.all([
           sb.from("bryllup_info").select("vaerdi").eq("noegle", "gaesteside").maybeSingle(),
-          sb.from("bryllup_program").select("dag,tid,slut,punkt,sted").eq("vis_gaester", true)
+          sb.from("bryllup_program").select("dag,tid,slut,punkt,sted").eq("vis_gaester", true),
+          sb.from("bryllup_oenskeliste").select("id,titel,beskrivelse,link,billede,pris,antal,sortering"),
+          sb.from("bryllup_reservationer").select("oenske_id,antal")
         ]);
+        oensker = c.data || []; resv = d.data || [];
         if (a.error) throw a.error;
         info = a.data && a.data.vaerdi;
         program = b.data || [];
       } else {
         info = JSON.parse(localStorage.getItem("bryllup.info.gaesteside") || "null");
         program = JSON.parse(localStorage.getItem("bryllup.bryllup_program") || "[]").filter((p) => p.vis_gaester);
+        oensker = JSON.parse(localStorage.getItem("bryllup.bryllup_oenskeliste") || "[]");
+        resv = JSON.parse(localStorage.getItem("bryllup.bryllup_reservationer") || "[]");
       }
     } catch (e) {
       side.innerHTML = `<p class="tom">Siden kunne ikke hentes lige nu.</p>`;
@@ -80,9 +102,45 @@
         ${dage.length ? `<section><h2>Program</h2>${dage.map(([d, ps]) => `<div class="dag"><h3>${d}</h3>${ps.map((p) =>
           `<div class="punkt"><b>${esc(p.tid)}${p.slut ? "–" + esc(p.slut) : ""}</b><div>${esc(p.punkt)}${p.sted ? `<small>${esc(p.sted)}</small>` : ""}</div></div>`).join("")}</div>`).join("")}</section>` : ""}
         ${info.overnatning ? `<section><h2>Overnatning</h2><p>${esc(info.overnatning)}</p></section>` : ""}
-        ${info.oenskeliste ? `<section><h2>Ønskeliste</h2><p>${link(info.oenskeliste)}</p></section>` : ""}
+        ${oensker.length || info.oenskeliste ? `<section id="oenskeliste"><h2>Ønskeliste</h2>${info.oenskeliste ? `<p>${link(info.oenskeliste)}</p>` : ""}
+          ${oensker.length ? `<p class="hint">Reservér det, du vil give, så ingen køber det samme. Brudeparret kan ikke se, hvem der har reserveret hvad.</p><div class="ol"></div>` : ""}</section>` : ""}
         ${info.kontakt ? `<section><h2>Kontakt</h2><p>${esc(info.kontakt)}</p></section>` : ""}
       </main>`;
+    // Ønskeliste med reservation
+    const ol = side.querySelector(".ol");
+    const tegn = () => {
+      ol.innerHTML = oensker.slice().sort((a, b) => (a.sortering ?? 99) - (b.sortering ?? 99)).map((o) => {
+        const a = o.antal || 1, n = resv.filter((r) => r.oenske_id === o.id).reduce((s, r) => s + r.antal, 0), tilbage = Math.max(0, a - n);
+        const img = /^https?:\/\//i.test(o.billede || "") ? o.billede : "";
+        return `<div class="gave ${tilbage ? "" : "taget"}" data-id="${esc(o.id)}">
+          <div class="g-img" ${img ? `style="background-image:url('${esc(img)}')"` : ""}>${img ? "" : "🎁"}</div>
+          <div class="g-body"><h3>${esc(o.titel)}</h3>
+            ${o.beskrivelse ? `<p>${esc(o.beskrivelse)}</p>` : ""}
+            <p class="meta">${o.pris ? "ca. " + Math.round(o.pris).toLocaleString("da-DK") + " kr" : ""}${a > 1 ? ` · ${tilbage} af ${a} tilbage` : ""}
+              ${/^https?:\/\//i.test(o.link || "") ? ` · <a href="${esc(o.link)}" target="_blank" rel="noopener">Se produkt</a>` : ""}</p>
+            ${tilbage ? `<form class="res"><input name="navn" placeholder="Dit navn" required maxlength="80">
+              ${tilbage > 1 ? `<input name="antal" type="number" min="1" max="${tilbage}" value="1" aria-label="Antal">` : ""}
+              <button>Reservér</button></form>` : `<p class="meta"><b>Reserveret</b></p>`}
+            <p class="msg"></p></div></div>`;
+      }).join("");
+      ol.querySelectorAll("form.res").forEach((f) => (f.onsubmit = async (e) => {
+        e.preventDefault();
+        const id = f.closest(".gave").dataset.id, navn = f.navn.value.trim(), antal = Number(f.antal ? f.antal.value : 1) || 1;
+        const msg = f.parentElement.querySelector(".msg");
+        f.querySelector("button").disabled = true;
+        try {
+          if (sb) { const { error } = await sb.from("bryllup_reservationer").insert({ oenske_id: id, navn, antal }); if (error) throw error; }
+          else { const l = JSON.parse(localStorage.getItem("bryllup.bryllup_reservationer") || "[]"); l.push({ id: crypto.randomUUID(), oenske_id: id, navn, antal }); localStorage.setItem("bryllup.bryllup_reservationer", JSON.stringify(l)); }
+          resv.push({ oenske_id: id, antal });
+          tegn();
+          const m = ol.querySelector(`[data-id="${id}"] .msg`); if (m) m.textContent = "Tak! Gaven er reserveret.";
+        } catch (err) {
+          msg.textContent = "Det lykkedes ikke: " + (err.message || "prøv igen");
+          f.querySelector("button").disabled = false;
+        }
+      }));
+    };
+    if (ol) tegn();
   })();
   </script>
 </body>

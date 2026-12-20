@@ -139,8 +139,10 @@
       indst = { ...indst, ...(ind || {}) };
       $("#prisstigning").value = indst.prisstigning;
       $("#bryllupsaar").value = indst.bryllupsaar;
+      $("#bryllupsdato").value = indst.bryllupsdato || "";
       if (sb) setSync("Delt");
       render();
+      if (!reload.done && window.Bryllup.onView) { reload.done = true; window.Bryllup.onView(aktivVisning); }
     } catch (e) {
       setSync("Fejl: " + e.message, true);
     }
@@ -459,8 +461,11 @@
     render();
   };
   $("#sort").onchange = render;
-  ["#prisstigning", "#bryllupsaar"].forEach((id) => ($(id).onchange = async () => {
-    indst = { ...indst, prisstigning: Number($("#prisstigning").value) || 0, bryllupsaar: Number($("#bryllupsaar").value) || 2030 };
+  ["#prisstigning", "#bryllupsaar", "#bryllupsdato"].forEach((id) => ($(id).onchange = async () => {
+    const dato = $("#bryllupsdato").value;
+    if (id === "#bryllupsdato" && dato) $("#bryllupsaar").value = dato.slice(0, 4);
+    indst = { ...indst, bryllupsdato: dato, prisstigning: Number($("#prisstigning").value) || 0, bryllupsaar: Number($("#bryllupsaar").value) || 2030 };
+    if (window.Bryllup.onView) window.Bryllup.onView(aktivVisning);
     render();
     try { await info.set("indstillinger", indst); } catch (err) { alert("Kunne ikke gemme: " + err.message); }
   }));
@@ -471,7 +476,9 @@
     showView(b.dataset.view);
   }));
 
+  let aktivVisning = "overblik";
   function showView(v) {
+    aktivVisning = v;
     document.querySelectorAll(".view").forEach((s) => (s.hidden = s.id !== "view-" + v));
     if (window.Bryllup.onView) window.Bryllup.onView(v);
   }
@@ -496,7 +503,7 @@
     const { error } = await sb.auth.signInWithPassword({ email: f.email.value, password: f.password.value });
     if (error) { $("#login-error").textContent = "Login fejlede: " + error.message; return; }
     document.querySelector(".tabs").hidden = false;
-    showView("lokationer");
+    showView("overblik");
     reload();
   });
 
@@ -505,6 +512,8 @@
     sb, esc, safeUrl, cfg, info,
     get lokationer() { return lokationer; },
     get indst() { return indst; },
+    get klar() { return !!reload.done || lokationer.length > 0; },
+    get visning() { return aktivVisning; },
     setGaester(n) {
       if (!n) return;
       gaester = n;

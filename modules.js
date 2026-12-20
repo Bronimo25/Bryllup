@@ -167,6 +167,7 @@
         { k: "kategori", l: "Kategori", liste: true },
         { k: "frist", l: "Frist", t: "date" },
         { k: "ansvarlig", l: "Ansvarlig", t: "select", o: ["Begge", "Rune", "Partner"] },
+        { k: "prioritet", l: "Prioritet", t: "select", o: ["Høj", "Medium", "Lav"], def: "Medium" },
         { k: "faerdig", l: "Færdig", t: "bool" },
         { k: "noter", l: "Noter", t: "textarea" }
       ],
@@ -502,11 +503,169 @@
     };
   }
 
-  const EGNE = { bordplan, gaesteside };
+  // ---------- Fælles dato-hjælpere ----------
+  const DAG_MS = 86400000;
+  const idag = () => { const d = new Date(); d.setHours(12, 0, 0, 0); return d; };
+  const bryllupsdag = () => (B.indst.bryllupsdato ? new Date(B.indst.bryllupsdato + "T12:00") : null);
+  const dageTil = (d) => (d ? Math.round((d - idag()) / DAG_MS) : null);
+  const RAMME_MDR = { "18-24 mdr før": -18, "12-18 mdr før": -12, "9-12 mdr før": -9, "6-9 mdr før": -6, "4-6 mdr før": -4, "2-3 mdr før": -2, "1 md før": -1 };
+  // Frist: den indtastede, ellers beregnet ud fra tidsrammen og bryllupsdatoen.
+  function frist(r) {
+    if (r.frist) return { d: new Date(r.frist + "T12:00"), auto: false };
+    const b = bryllupsdag();
+    if (!b) return null;
+    const d = new Date(b);
+    if (r.tidsramme in RAMME_MDR) d.setMonth(d.getMonth() + RAMME_MDR[r.tidsramme]);
+    else if (r.tidsramme === "1 uge før") d.setDate(d.getDate() - 7);
+    else if (r.tidsramme === "Efter brylluppet") d.setDate(d.getDate() + 30);
+    else if (r.tidsramme !== "Dagen") return null;
+    return { d, auto: true };
+  }
+  const dageTxt = (n) => (n === null ? "" : n < 0 ? `${-n} dage over` : n === 0 ? "i dag" : `${n} dage`);
+  const IKON = { "Planlægning": "📝", "Lokation": "🏰", "Gæster": "✉️", "Påklædning": "👗", "Fest": "🥂", "Ringe": "💍",
+    "Vielse": "💒", "Transport": "🚗", "Overnatning": "🛏️", "Leverandører": "📸" };
+  const prioKl = (p) => (p === "Høj" ? "hoej" : p === "Lav" ? "lav" : "");
+
+  // ---------- Tjekliste (kort-visning) ----------
+  const tjFilter = { vis: "alle", ansvarlig: "" };
+  async function tjekliste() {
+    try { data.tjekliste = await db.list("bryllup_tjekliste"); } catch (e) { $("#view-tjekliste").innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+    tegnTjek();
+  }
+  function tegnTjek() {
+    const sek = $("#view-tjekliste"), alle = (data.tjekliste || []).slice().sort(MODULER.tjekliste.sorter);
+    const f = alle.filter((r) => r.faerdig).length, pct = alle.length ? Math.round((f / alle.length) * 100) : 0;
+    const dt = dageTil(bryllupsdag());
+    const kommende = alle.filter((r) => !r.faerdig).map((r) => ({ r, fr: frist(r) })).filter((x) => x.fr)
+      .sort((a, b) => a.fr.d - b.fr.d).slice(0, 4);
+    const rows = alle.filter((r) => (tjFilter.vis === "alle" || (tjFilter.vis === "mangler" ? !r.faerdig : tjFilter.vis === "hoej" ? r.prioritet === "Høj" && !r.faerdig : r.faerdig))
+      && (!tjFilter.ansvarlig || r.ansvarlig === tjFilter.ansvarlig));
+    const grp = {};
+    rows.forEach((r) => (grp[r.tidsramme || "Uden tidsramme"] ||= []).push(r));
+    const faser = Object.keys(grp).sort((a, b) => idx(TIDSRAMMER, a) - idx(TIDSRAMMER, b));
+    const helFase = (g) => alle.filter((r) => (r.tidsramme || "Uden tidsramme") === g);
+    sek.innerHTML = `
+      <div class="toolbar"><h2>Tjekliste</h2><span class="spacer"></span>
+        <div class="tj-filter">${[["alle", "Alle"], ["mangler", "Mangler"], ["hoej", "Høj prioritet"], ["faerdige", "Færdige"]].map(([k, l]) => `<button data-vis="${k}" class="${tjFilter.vis === k ? "on" : ""}">${l}</button>`).join("")}</div>
+        <select class="tj-ans"><option value="">Alle ansvarlige</option>${["Begge", "Rune", "Partner"].map((x) => `<option ${tjFilter.ansvarlig === x ? "selected" : ""}>${x}</option>`).join("")}</select>
+        <button class="primary tj-add">+ Tilføj opgave</button></div>
+      <div class="tj-top">
+        <div class="card tj-prog"><div class="ring" style="--p:${pct}"><span>${pct}%</span></div>
+          <div><h3>${alle.length - f} opgaver mangler</h3><p>${f} af ${alle.length} klaret${dt !== null ? ` · ${dt} dage tilbage` : ""}</p>
+          ${dt === null ? '<p><small>Sæt bryllupsdatoen i sidebaren for at få frister og nedtælling.</small></p>' : ""}</div></div>
+        <div class="card tj-dl"><h3>Kommende deadlines</h3>
+          ${kommende.map(({ r, fr }) => { const n = dageTil(fr.d);
+            return `<div class="dl-row" data-id="${esc(r.id)}"><div>${esc(r.titel)}<small>${esc(r.tidsramme || "")}${fr.auto ? " · beregnet" : ""}</small></div><b class="${n < 0 ? "over" : ""}">${dageTxt(n)}</b></div>`; }).join("")
+            || '<p class="hint">Ingen frister endnu.</p>'}
+        </div>
+      </div>
+      ${faser.map((g) => `<section class="card tj-fase"><header><h3>${esc(g)}</h3><small>${helFase(g).filter((r) => r.faerdig).length} af ${helFase(g).length} færdige</small></header>
+        ${grp[g].map((r) => { const fr = frist(r), n = fr ? dageTil(fr.d) : null;
+          return `<div class="tj-item ${r.faerdig ? "done" : ""}" data-id="${esc(r.id)}">
+            <input type="checkbox" class="rund" ${r.faerdig ? "checked" : ""} aria-label="Færdig">
+            <span class="tj-ico">${IKON[r.kategori] || "✨"}</span>
+            <div class="tj-txt"><span>${esc(r.titel)}</span><small>${[esc(r.kategori), r.ansvarlig !== "Begge" ? esc(r.ansvarlig) : "", fr && !r.faerdig ? `frist ${fr.d.toLocaleDateString("da-DK", { day: "numeric", month: "short", year: "numeric" })} (${dageTxt(n)})` : ""].filter(Boolean).join(" · ")}</small></div>
+            <span class="prio ${prioKl(r.prioritet)}">${esc(r.prioritet || "Medium")}</span></div>`; }).join("")}
+      </section>`).join("") || '<p class="hint">Ingen opgaver matcher filteret.</p>'}`;
+    sek.querySelectorAll("[data-vis]").forEach((b) => (b.onclick = () => { tjFilter.vis = b.dataset.vis; tegnTjek(); }));
+    $(".tj-ans", sek).onchange = (e) => { tjFilter.ansvarlig = e.target.value; tegnTjek(); };
+    $(".tj-add", sek).onclick = () => aabn("tjekliste", null);
+    const find = (id) => data.tjekliste.find((x) => String(x.id) === id);
+    sek.querySelectorAll(".dl-row").forEach((el) => (el.onclick = () => aabn("tjekliste", find(el.dataset.id))));
+    sek.querySelectorAll(".tj-item").forEach((el) => {
+      const r = find(el.dataset.id);
+      el.onclick = (e) => { if (!e.target.closest("input")) aabn("tjekliste", r); };
+      $("input", el).onchange = async (e) => {
+        r.faerdig = e.target.checked; tegnTjek();
+        try { await db.save("bryllup_tjekliste", r, ["faerdig"]); } catch (err) { alert("Kunne ikke gemme: " + err.message); tjekliste(); }
+      };
+    });
+  }
+
+  // ---------- Overblik ----------
+  async function overblik() {
+    const sek = $("#view-overblik");
+    let g, bu, tj, ol, rs, gs;
+    try {
+      [g, bu, tj, ol, rs, gs] = await Promise.all(["bryllup_gaester", "bryllup_budget", "bryllup_tjekliste", "bryllup_oenskeliste", "bryllup_reservationer"].map((t) => db.list(t)).concat(B.info.get("gaesteside")));
+    } catch (e) { sek.innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+    data.tjekliste = tj;
+    const b = bryllupsdag(), dt = dageTil(b);
+    const f = tj.filter((r) => r.faerdig).length, pct = tj.length ? Math.round((f / tj.length) * 100) : 0;
+    const kommende = tj.filter((r) => !r.faerdig).map((r) => ({ r, fr: frist(r) })).filter((x) => x.fr).sort((a, c) => a.fr.d - c.fr.d).slice(0, 3);
+    const forventet = sum(bu, (r) => r.faktisk ?? r.budget);
+    const kommer = sum(g.filter((r) => r.status === "Kommer"), personer), liste = sum(g.filter((r) => r.status !== "Kommer ikke"), personer);
+    const lok = B.valgtLokation();
+    const resv = sum(rs, (r) => r.antal), oensk = sum(ol, (r) => r.antal || 1);
+    sek.innerHTML = `
+      <div class="card ob-hero">
+        <div><h2>${esc((gs && gs.navne) || "Vores bryllup")}</h2>
+          <p>${b ? b.toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "Datoen er ikke sat endnu. Sæt den i sidebaren."}${lok ? ` · ${esc(lok.navn)} er rangeret #1` : ""}</p></div>
+        ${dt !== null ? `<div class="ob-count"><b>${dt}</b><span class="muted">dage tilbage</span></div>` : ""}
+      </div>
+      <div class="ob-grid">
+        <div class="card ob-card" data-go="tjekliste"><h3>Tjekliste <small>${f}/${tj.length}</small></h3>
+          <div style="display:flex;gap:16px;align-items:center"><div class="ring" style="--p:${pct};width:84px;height:84px"><span style="font-size:1.3rem">${pct}%</span></div>
+          <div>${kommende.map(({ r, fr }) => `<p>${esc(r.titel)} · <b>${dageTxt(dageTil(fr.d))}</b></p>`).join("") || "<p>Ingen kommende frister</p>"}</div></div></div>
+        <div class="card ob-card" data-go="budget"><h3>Budget <small>loft ${kr(cfg.budget)}</small></h3>
+          <div class="ob-big ${forventet > cfg.budget ? "over" : ""}">${kr(forventet)}</div><p>forventet i alt · ${kr(cfg.budget - forventet)} ${forventet > cfg.budget ? "over" : "tilbage"}</p>
+          <div class="bar"><span class="${forventet > cfg.budget ? "over" : "under"}" style="width:${Math.min(100, (forventet / cfg.budget) * 100)}%"></span></div></div>
+        <div class="card ob-card" data-go="gaester"><h3>Gæster <small>mål ${cfg.gaesterMin}-${cfg.gaesterMax}</small></h3>
+          <div class="ob-big">${kommer} <span class="muted" style="font-size:1rem">kommer</span></div><p>${liste} på listen i alt</p></div>
+        <div class="card ob-card" data-go="lokationer"><h3>Lokation <small>#1</small></h3>
+          ${lok ? `<div class="ob-big" style="font-size:1.5rem">${esc(lok.navn)}</div><p>${Calc.kr(lok.total)} i ${B.indst.bryllupsaar}-priser ved ${lok.gaester} gæster</p>` : "<p>Ingen lokationer endnu</p>"}</div>
+        <div class="card ob-card" data-go="oenskeliste"><h3>Ønskeliste <small>${ol.length} ønsker</small></h3>
+          <div class="ob-big">${resv} / ${oensk}</div><p>reserveret af gæsterne</p></div>
+      </div>`;
+    sek.querySelectorAll("[data-go]").forEach((c) => (c.onclick = () => document.querySelector(`.tabs button[data-view=${c.dataset.go}]`).click()));
+  }
+
+  // ---------- Ønskeliste ----------
+  MODULER.oenskeliste = { table: "bryllup_oenskeliste", ny: "Tilføj ønske",
+    felter: [
+      { k: "titel", l: "Ønske", req: true }, { k: "pris", l: "Ca. pris (kr)", t: "number" },
+      { k: "antal", l: "Antal", t: "number", def: 1 }, { k: "link", l: "Link til produkt", t: "url" },
+      { k: "billede", l: "Billedlink", t: "url", ph: "https://… (højreklik på billedet → kopiér adresse)" },
+      { k: "beskrivelse", l: "Beskrivelse", t: "textarea" }],
+    nyStandard: (rows) => ({ sortering: Math.max(0, ...rows.map((r) => r.sortering || 0)) + 1 }) };
+  let visNavne = false;
+  async function oenskeliste() {
+    const sek = $("#view-oenskeliste");
+    try { [data.oenskeliste, data.reservationer] = await Promise.all([db.list("bryllup_oenskeliste"), db.list("bryllup_reservationer")]); }
+    catch (e) { sek.innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+    const ol = data.oenskeliste.slice().sort((a, b) => (a.sortering ?? 99) - (b.sortering ?? 99)), rs = data.reservationer;
+    const res = (o) => rs.filter((r) => String(r.oenske_id) === String(o.id));
+    const url = new URL("gaest.html#oenskeliste", location.href).href;
+    sek.innerHTML = `
+      <div class="toolbar"><h2>Ønskeliste</h2><span class="spacer"></span>
+        <button class="ol-vis">${visNavne ? "Skjul hvem der har reserveret" : "Vis hvem der har reserveret"}</button>
+        <button class="primary ol-add">+ Tilføj ønske</button></div>
+      <div class="stats">
+        <div class="stat"><b>${ol.length}</b><span>ønsker</span></div>
+        <div class="stat"><b>${sum(rs, (r) => r.antal)} / ${sum(ol, (r) => r.antal || 1)}</b><span>reserveret</span></div>
+        <div class="stat wide"><span>Gæsterne reserverer på gæstesiden (${esc(url)}), så ingen køber det samme. I ser kun antal reserveret, så gaverne forbliver en overraskelse.</span></div>
+      </div>
+      <div class="ol-grid">${ol.map((o) => { const r = res(o), n = sum(r, (x) => x.antal), a = o.antal || 1;
+        return `<div class="card ol-kort" data-id="${esc(o.id)}">
+          <div class="ol-img" ${safeUrl(o.billede) ? `style="background-image:url('${esc(o.billede)}')"` : ""}>${safeUrl(o.billede) ? "" : "🎁"}</div>
+          <div class="ol-body"><h3>${esc(o.titel)}</h3>
+            <p>${o.pris ? "ca. " + kr(o.pris) : ""}${a > 1 ? ` · ${a} stk.` : ""}</p>
+            ${safeUrl(o.link) ? `<p><a href="${esc(o.link)}" target="_blank" rel="noopener">Se produkt</a></p>` : ""}
+            <div class="ol-status"><span class="pill ${n >= a ? "st-booket" : ""}">${n >= a ? "Reserveret" : n ? `${n} af ${a} reserveret` : "Ledig"}</span></div>
+            ${visNavne && r.length ? `<p>${r.map((x) => esc(x.navn) + (x.antal > 1 ? ` (${x.antal})` : "")).join(", ")}</p>` : ""}
+          </div></div>`; }).join("") || '<p class="hint">Ingen ønsker endnu. Tryk "+ Tilføj ønske".</p>'}</div>`;
+    $(".ol-add", sek).onclick = () => aabn("oenskeliste", null);
+    $(".ol-vis", sek).onclick = () => { if (visNavne || confirm("Vil I se, hvem der har reserveret hvad? Det afslører overraskelsen.")) { visNavne = !visNavne; oenskeliste(); } };
+    sek.querySelectorAll(".ol-kort").forEach((el) => (el.onclick = (e) => { if (!e.target.closest("a")) aabn("oenskeliste", ol.find((x) => String(x.id) === el.dataset.id)); }));
+  }
+
+  const EGNE = { bordplan, gaesteside, tjekliste, overblik, oenskeliste };
   const gammelHent = hent;
-  hent = async (navn) => (navn === "borde" ? bordplan() : gammelHent(navn));
+  hent = async (navn) => (navn === "borde" ? bordplan() : EGNE[navn] ? EGNE[navn]() : gammelHent(navn));
 
   // ---------- Kobling til appen ----------
   B.onView = (v) => { if (EGNE[v]) EGNE[v](); else if (MODULER[v] && MODULER[v].titel) hent(v); };
   B.moduler = Object.keys(MODULER);
+  // Hvis data allerede er hentet, før dette script blev indlæst, tegnes den aktive fane nu.
+  if (B.klar && !document.querySelector("#view-" + B.visning).hidden) B.onView(B.visning);
 })();

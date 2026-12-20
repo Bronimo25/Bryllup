@@ -10,6 +10,9 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
   <title>Bryllup</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -20,7 +23,8 @@
         <span id="sync" class="sync"></span>
       </div>
       <nav class="tabs">
-        <button data-view="lokationer" class="active">Lokationer</button>
+        <button data-view="overblik" class="active">Overblik</button>
+        <button data-view="lokationer">Lokationer</button>
         <button data-view="sammenlign">Sammenlign</button>
         <button data-view="gaester">Gæster</button>
         <button data-view="overnatning">Overnatning</button>
@@ -29,6 +33,7 @@
         <button data-view="tjekliste">Tjekliste</button>
         <button data-view="program">Tidsplan</button>
         <button data-view="leverandoerer">Leverandører</button>
+        <button data-view="oenskeliste">Ønskeliste</button>
         <button data-view="gaesteside">Gæsteside</button>
       </nav>
       <div class="side-box">
@@ -36,6 +41,7 @@
           <input id="guests" type="range" min="10" max="120" step="1" value="55">
         </label>
         <div class="budget-line">Budgetloft <strong id="budget-val"></strong></div>
+        <label class="dato-l">Bryllupsdato <input id="bryllupsdato" type="date"></label>
         <div class="row proj">
           <label>Bryllupsår <input id="bryllupsaar" type="number" min="2026" max="2040" value="2030"></label>
           <label>Prisstigning %/år <input id="prisstigning" type="number" step="0.5" min="0" max="15" value="3"></label>
@@ -56,7 +62,10 @@
         </div>
       </section>
 
-      <section id="view-lokationer" class="view">
+      <section id="view-overblik" class="view"></section>
+      <section id="view-oenskeliste" class="view" hidden></section>
+
+      <section id="view-lokationer" class="view" hidden>
         <div class="toolbar">
           <h2>Lokationer <span id="count" class="muted"></span></h2>
           <span class="spacer"></span>

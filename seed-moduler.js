@@ -13,6 +13,8 @@
     ["Diverse", "Buffer til uforudsete udgifter", 6000]
   ].map(([kategori, post, b]) => ({ kategori, post, budget: b, faktisk: null, betalt: null, forfald: null, leverandoer: "", noter: "Forslag" }));
 
+  const HOEJ = ["Book lokation og datoen", "Fastlæg budget og gæsteantal", "Book fotograf", "Aftal vielse (kirke eller borgerlig) og hvem der vier", "Ansøg om prøvelsesattest", "Send invitationer"];
+  const LAV = ["Send tak-kort", "Planlæg transport", "Bestil bryllupskage"];
   const tjek = [
     ["18-24 mdr før", "Planlægning", "Fastlæg budget og gæsteantal"],
     ["18-24 mdr før", "Lokation", "Besøg og vælg lokation"],
@@ -38,7 +40,8 @@
     ["1 md før", "Leverandører", "Bekræft alle leverandører og tider"],
     ["1 uge før", "Planlægning", "Endelig drejebog til lokation og hjælpere"],
     ["Efter brylluppet", "Gæster", "Send tak-kort"]
-  ].map(([tidsramme, kategori, titel], i) => ({ tidsramme, kategori, titel, frist: null, ansvarlig: "Begge", faerdig: false, noter: "", sortering: i + 1 }));
+  ].map(([tidsramme, kategori, titel], i) => ({ tidsramme, kategori, titel, frist: null, ansvarlig: "Begge", faerdig: false, noter: "", sortering: i + 1,
+    prioritet: HOEJ.includes(titel) ? "Høj" : LAV.includes(titel) ? "Lav" : "Medium" }));
 
   const program = [
     ["Fredag", "17:00", "Ankomst og indtjekning", true], ["Fredag", "19:00", "Fredagsmiddag/grill", true],

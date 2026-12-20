@@ -33,3 +33,8 @@ create policy "bryllup delete" on storage.objects for delete to authenticated us
 -- bryllup_gaester: bord, naetter, vaerelse, vaerelse_status
 -- Nye tabeller: bryllup_borde, bryllup_program, bryllup_info (noegle/vaerdi: 'indstillinger', 'gaesteside')
 -- Anon må kun læse bryllup_info hvor noegle = 'gaesteside' og bryllup_program hvor vis_gaester.
+
+-- Migration bryllup_oenskeliste_prioritet + bryllup_reservation_loft (2026-12-20)
+-- bryllup_tjekliste.prioritet (Høj/Medium/Lav); bryllup_oenskeliste; bryllup_reservationer.
+-- Anon: læse ønsker, læse (oenske_id, antal) fra reservationer, indsætte reservation (navn 1-80 tegn, antal 1-50).
+-- Trigger bryllup_tjek_reservation forhindrer flere reservationer end ønskets antal.
