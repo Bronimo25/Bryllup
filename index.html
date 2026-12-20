@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#7a5c58">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Bryllup">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <title>Bryllup</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Vores bryllup</h1>
+    <span id="sync" class="sync"></span>
+  </header>
+
+  <main id="app">
+    <section id="view-login" class="view" hidden>
+      <div class="card">
+        <h2>Log ind</h2>
+        <form id="login-form">
+          <label>E-mail <input type="email" name="email" required autocomplete="email"></label>
+          <label>Adgangskode <input type="password" name="password" required autocomplete="current-password"></label>
+          <button class="primary" type="submit">Log ind</button>
+          <p id="login-error" class="error"></p>
+        </form>
+      </div>
+    </section>
+
+    <section id="view-lokationer" class="view">
+      <div class="controls card">
+        <label class="guests">Gæster: <strong id="guest-val">55</strong>
+          <input id="guests" type="range" min="30" max="80" step="1" value="55">
+        </label>
+        <div class="row">
+          <label>Sortér
+            <select id="sort">
+              <option value="total">Totalpris</option>
+              <option value="vurdering">Vurdering</option>
+              <option value="navn">Navn</option>
+              <option value="vaerelser">Værelser</option>
+            </select>
+          </label>
+          <label>Status
+            <select id="filter-status"><option value="">Alle</option></select>
+          </label>
+        </div>
+      </div>
+      <div id="list"></div>
+      <button id="add" class="fab" aria-label="Tilføj lokation">+</button>
+    </section>
+
+    <section id="view-sammenlign" class="view" hidden>
+      <p class="hint">Sammenligning ved <strong class="guest-echo"></strong> gæster. Vælg hvilke steder der vises under Lokationer (☑).</p>
+      <div class="table-wrap"><table id="compare"></table></div>
+    </section>
+
+    <section id="view-snart" class="view" hidden>
+      <div class="card">
+        <h2 id="snart-title"></h2>
+        <p>Kommer i en senere version.</p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabs">
+    <button data-view="lokationer" class="active">Lokationer</button>
+    <button data-view="sammenlign">Sammenlign</button>
+    <button data-view="snart" data-title="Gæsteliste">Gæster</button>
+    <button data-view="snart" data-title="Budget">Budget</button>
+    <button data-view="snart" data-title="Tjekliste">Tjekliste</button>
+  </nav>
+
+  <dialog id="editor">
+    <form id="edit-form" method="dialog">
+      <h2 id="edit-title">Lokation</h2>
+      <label>Navn <input name="navn" required></label>
+      <label>Område <input name="omraade"></label>
+      <label>Status <select name="status"></select></label>
+      <label>Vurdering (0-5) <input name="vurdering" type="number" min="0" max="5" step="1"></label>
+      <fieldset>
+        <legend>Priser</legend>
+        <label>Pris pr. person (kr) <input name="pris_pr_person" type="number" inputmode="numeric" min="0"></label>
+        <label>Tillæg pr. person, fx bar/brunch (kr) <input name="tillaeg_pr_person" type="number" inputmode="numeric" min="0"></label>
+        <label>Leje (kr) <input name="leje" type="number" inputmode="numeric" min="0"></label>
+        <label>Andre faste tillæg (kr) <input name="faste_tillaeg" type="number" inputmode="numeric" min="0"></label>
+      </fieldset>
+      <fieldset>
+        <legend>Kapacitet og overnatning</legend>
+        <div class="row">
+          <label>Min. gæster <input name="min_gaester" type="number" inputmode="numeric" min="0"></label>
+          <label>Maks. gæster <input name="max_gaester" type="number" inputmode="numeric" min="0"></label>
+        </div>
+        <div class="row">
+          <label>Værelser <input name="vaerelser" type="number" inputmode="numeric" min="0"></label>
+          <label>Værelsespris <input name="vaerelsespris"></label>
+        </div>
+        <div class="row">
+          <label>Fredag mulig <select name="fredag"><option value="">?</option><option value="true">Ja</option><option value="false">Nej</option></select></label>
+          <label>Søndag mulig <select name="soendag"><option value="">?</option><option value="true">Ja</option><option value="false">Nej</option></select></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Kontakt og links</legend>
+        <label>Kontaktperson <input name="kontakt"></label>
+        <label>Telefon <input name="telefon" type="tel"></label>
+        <label>E-mail <input name="email" type="email"></label>
+        <label>Hjemmeside <input name="hjemmeside" type="url" placeholder="https://"></label>
+        <label>Prisliste/tilbud <input name="prislink" type="url" placeholder="https://"></label>
+      </fieldset>
+      <label>Noter <textarea name="noter" rows="4"></textarea></label>
+      <div class="actions">
+        <button type="button" id="delete" class="danger">Slet</button>
+        <span class="spacer"></span>
+        <button type="button" id="cancel">Annullér</button>
+        <button type="submit" class="primary">Gem</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="seed.js"></script>
+  <script src="calc.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
