@@ -422,11 +422,11 @@
   document.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => {
     document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("active", x === b));
     showView(b.dataset.view);
-    if (b.dataset.title) $("#snart-title").textContent = b.dataset.title;
   }));
 
   function showView(v) {
     document.querySelectorAll(".view").forEach((s) => (s.hidden = s.id !== "view-" + v));
+    if (window.Bryllup.onView) window.Bryllup.onView(v);
   }
 
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !dlg.open) reload(); });
@@ -452,6 +452,21 @@
     showView("lokationer");
     reload();
   });
+
+  // Fælles hjælpere til de øvrige faner (modules.js)
+  window.Bryllup = {
+    sb, esc, safeUrl, cfg,
+    setGaester(n) {
+      if (!n) return;
+      gaester = n;
+      localStorage.setItem("bryllup.gaester", gaester);
+      render();
+    },
+    valgtLokation() {
+      const l = rangOrden()[0];
+      return l ? { navn: l.navn, total: Calc.total(l, gaester), gaester } : null;
+    }
+  };
 
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   start();

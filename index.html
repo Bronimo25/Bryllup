@@ -22,14 +22,14 @@
       <nav class="tabs">
         <button data-view="lokationer" class="active">Lokationer</button>
         <button data-view="sammenlign">Sammenlign</button>
-        <button data-view="snart" data-title="Gæsteliste">Gæster</button>
-        <button data-view="snart" data-title="Budget">Budget</button>
-        <button data-view="snart" data-title="Tjekliste">Tjekliste</button>
-        <button data-view="snart" data-title="Leverandører">Leverandører</button>
+        <button data-view="gaester">Gæster</button>
+        <button data-view="budget">Budget</button>
+        <button data-view="tjekliste">Tjekliste</button>
+        <button data-view="leverandoerer">Leverandører</button>
       </nav>
       <div class="side-box">
         <label class="guests">Gæster <strong id="guest-val">55</strong>
-          <input id="guests" type="range" min="30" max="80" step="1" value="55">
+          <input id="guests" type="range" min="10" max="120" step="1" value="55">
         </label>
         <div class="budget-line">Budgetloft <strong id="budget-val"></strong></div>
       </div>
@@ -76,10 +76,10 @@
         <div class="table-wrap"><table id="compare" class="grid"></table></div>
       </section>
 
-      <section id="view-snart" class="view" hidden>
-        <div class="toolbar"><h2 id="snart-title"></h2></div>
-        <div class="card"><p>Kommer i en senere version.</p></div>
-      </section>
+      <section id="view-gaester" class="view" hidden></section>
+      <section id="view-budget" class="view" hidden></section>
+      <section id="view-tjekliste" class="view" hidden></section>
+      <section id="view-leverandoerer" class="view" hidden></section>
     </main>
   </div>
 
@@ -140,6 +140,18 @@
     </form>
   </dialog>
 
+  <dialog id="mdlg">
+    <form id="mform" method="dialog">
+      <div id="m-felter" class="m-felter"></div>
+      <div class="actions">
+        <button type="button" id="m-delete" class="danger">Slet</button>
+        <span class="spacer"></span>
+        <button type="button" id="m-cancel">Annullér</button>
+        <button type="submit" class="primary">Gem</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="lightbox">
     <div class="lb-top"><strong id="lb-title"></strong><button id="lb-close" aria-label="Luk">×</button></div>
     <div class="lb-main"><button id="lb-prev" aria-label="Forrige">‹</button><img id="lb-img" alt=""><button id="lb-next" aria-label="Næste">›</button></div>
@@ -150,6 +162,8 @@
   <script src="config.js"></script>
   <script src="seed.js"></script>
   <script src="calc.js"></script>
+  <script src="seed-moduler.js"></script>
   <script src="app.js"></script>
+  <script src="modules.js"></script>
 </body>
 </html>

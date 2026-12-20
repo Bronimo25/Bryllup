@@ -24,3 +24,6 @@ on conflict (id) do nothing;
 create policy "bryllup upload" on storage.objects for insert to authenticated with check (bucket_id = 'bryllup' and is_allowed_user());
 create policy "bryllup update" on storage.objects for update to authenticated using (bucket_id = 'bryllup' and is_allowed_user());
 create policy "bryllup delete" on storage.objects for delete to authenticated using (bucket_id = 'bryllup' and is_allowed_user());
+
+-- Migration bryllup_moduler (2026-12-20): bryllup_gaester, bryllup_budget, bryllup_tjekliste, bryllup_leverandoerer
+-- med RLS "allowed users all <tabel>" (is_allowed_user()). Budget og tjekliste seedet fra seed-moduler.js.
