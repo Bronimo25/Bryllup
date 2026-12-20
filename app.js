@@ -1,10 +1,10 @@
 (function () {
   const cfg = window.BRYLLUP_CONFIG;
   const STATUSER = ["Idé", "Undersøgt", "Kontaktet", "Besøgt", "Tilbud modtaget", "Favorit", "Fravalgt", "Booket"];
-  const FELTER = ["navn", "omraade", "status", "vurdering", "pris_pr_person", "tillaeg_pr_person", "leje",
+  const FELTER = ["navn", "omraade", "status", "prisaar", "pris_pr_person", "tillaeg_pr_person", "leje",
     "faste_tillaeg", "min_gaester", "max_gaester", "vaerelser", "vaerelsespris", "fredag", "soendag",
-    "kontakt", "telefon", "email", "hjemmeside", "prislink", "noter"];
-  const TAL = ["vurdering", "pris_pr_person", "tillaeg_pr_person", "leje", "faste_tillaeg", "min_gaester", "max_gaester", "vaerelser"];
+    "kontakt", "telefon", "email", "hjemmeside", "prislink", "noter", "fordele", "ulemper"];
+  const TAL = ["prisaar", "pris_pr_person", "tillaeg_pr_person", "leje", "faste_tillaeg", "min_gaester", "max_gaester", "vaerelser"];
   const BOOL = ["fredag", "soendag"];
 
   const $ = (s) => document.querySelector(s);
@@ -55,7 +55,7 @@
     },
     async save(lok) {
       const row = {};
-      [...FELTER, "billeder", "rangering"].forEach((f) => (row[f] = lok[f]));
+      [...FELTER, "billeder", "rangering", "fordele", "ulemper", "karakterer"].forEach((f) => (row[f] = lok[f]));
       if (lok.id) row.updated_at = new Date().toISOString();
       const q = lok.id ? sb.from("bryllup_lokationer").update(row).eq("id", lok.id) : sb.from("bryllup_lokationer").insert(row);
       const { error } = await q;
@@ -100,6 +100,26 @@
 
   const store = remoteStore || localStore;
 
+  // Nøgle/værdi-data (indstillinger og gæsteside) i bryllup_info
+  const info = {
+    async get(k) {
+      if (sb) {
+        const { data, error } = await sb.from("bryllup_info").select("vaerdi").eq("noegle", k).maybeSingle();
+        if (error) throw error;
+        return data ? data.vaerdi : null;
+      }
+      return JSON.parse(localStorage.getItem("bryllup.info." + k) || "null");
+    },
+    async set(k, v) {
+      if (sb) {
+        const { error } = await sb.from("bryllup_info").upsert({ noegle: k, vaerdi: v, updated_at: new Date().toISOString() });
+        if (error) throw error;
+        return;
+      }
+      localStorage.setItem("bryllup.info." + k, JSON.stringify(v));
+    }
+  };
+
   // ---------- Tilstand ----------
   let lokationer = [];
   let gaester = Number(localStorage.getItem("bryllup.gaester")) || Math.round((cfg.gaesterMin + cfg.gaesterMax) / 2);
@@ -114,7 +134,11 @@
   async function reload() {
     try {
       setSync(sb ? "Henter…" : "Kun på denne enhed");
-      lokationer = await store.list();
+      const [lok, ind] = await Promise.all([store.list(), info.get("indstillinger")]);
+      lokationer = lok;
+      indst = { ...indst, ...(ind || {}) };
+      $("#prisstigning").value = indst.prisstigning;
+      $("#bryllupsaar").value = indst.bryllupsaar;
       if (sb) setSync("Delt");
       render();
     } catch (e) {
@@ -130,6 +154,15 @@
     return "under";
   }
 
+  // Kriterier til karakterer (1-5) og prisfremskrivning til bryllupsåret.
+  const KRITERIER = [["beliggenhed", "Beliggenhed"], ["stemning", "Lokaler og stemning"], ["mad", "Mad og drikke"],
+    ["overnatning", "Overnatning"], ["weekend", "Weekendmulighed"], ["vaerdi", "Pris/værdi"]];
+  let indst = { bryllupsaar: 2030, prisstigning: 3 };
+  const T = (l, g) => Calc.fremskriv(Calc.total(l, g), l.prisaar, indst.bryllupsaar, indst.prisstigning);
+  const kar = (l) => Calc.karakter(l.karakterer);
+  const karTxt = (l) => { const k = kar(l); return k === null ? "–" : k.toLocaleString("da-DK", { maximumFractionDigits: 1, minimumFractionDigits: 1 }); };
+  const punkter = (t) => String(t || "").split("\n").map((x) => x.trim()).filter(Boolean);
+
   function jaNej(v) { return v === true ? "Ja" : v === false ? "Nej" : "?"; }
 
   function sorteret() {
@@ -140,9 +173,9 @@
       .sort((a, b) => {
         if (s === "rangering") return (a.rangering ?? 9999) - (b.rangering ?? 9999);
         if (s === "navn") return a.navn.localeCompare(b.navn, "da");
-        if (s === "vurdering") return (b.vurdering || 0) - (a.vurdering || 0);
+        if (s === "vurdering") return (kar(b) ?? -1) - (kar(a) ?? -1);
         if (s === "vaerelser") return (b.vaerelser || 0) - (a.vaerelser || 0);
-        const ta = Calc.total(a, gaester), tb = Calc.total(b, gaester);
+        const ta = T(a, gaester), tb = T(b, gaester);
         return (ta ?? Infinity) - (tb ?? Infinity);
       });
   }
@@ -157,7 +190,7 @@
     const rows = sorteret();
     list.innerHTML = rows.length ? "" : '<p class="hint">Ingen lokationer endnu. Tryk + for at tilføje.</p>';
     for (const l of rows) {
-      const t = Calc.total(l, gaester);
+      const t = T(l, gaester);
       const k = budgetKlasse(t);
       const pct = t === null ? 0 : Math.min(100, (t / cfg.budget) * 100);
       const adv = Calc.advarsler(l, gaester);
@@ -169,11 +202,11 @@
         <div class="lok-head">
           <div>
             <h3><span class="rank">#${rangNr(l)}</span> ${esc(l.navn)}</h3>
-            <div class="sub">${esc(l.omraade)} · <span class="pill">${esc(l.status || "Idé")}</span> ${"★".repeat(l.vurdering || 0)}</div>
+            <div class="sub">${esc(l.omraade)} · <span class="pill">${esc(l.status || "Idé")}</span> ${kar(l) !== null ? `<span class="karakter">${karTxt(l)}</span>` : ""}</div>
           </div>
           <label class="pick" title="Vis i sammenligning"><input type="checkbox" ${fravalgtISammenligning.has(l.id) ? "" : "checked"}></label>
         </div>
-        <div class="total ${k}">${Calc.kr(t)} <small>ved ${gaester} gæster</small></div>
+        <div class="total ${k}">${Calc.kr(t)} <small>i ${indst.bryllupsaar}-priser ved ${gaester} gæster</small></div>
         <div class="bar"><span class="${k}" style="width:${pct}%"></span></div>
         <div class="facts">
           <span>${l.pris_pr_person != null ? Calc.kr(Calc.num(l.pris_pr_person)) + "/pers" : "Pris mangler"}</span>
@@ -208,13 +241,13 @@
     $("#count").textContent = `(${rows.length})`;
     const n = (v) => (v === null || v === undefined || v === "" ? "–" : Calc.kr(Calc.num(v)));
     const head = `<thead><tr>
-      <th title="Vis i sammenligning">☑</th><th title="Vores rangering">#</th><th></th><th>Navn</th><th>Status</th><th>★</th>
+      <th title="Vis i sammenligning">☑</th><th title="Vores rangering">#</th><th></th><th>Navn</th><th>Status</th><th title="Gennemsnit af karaktererne">Karakter</th>
       <th class="r">Pris/pers</th><th class="r">Tillæg<br>/pers</th><th class="r">Leje</th><th class="r">Faste<br>tillæg</th>
-      <th class="r">Total ved ${gaester}</th><th>Af budget</th><th class="r">Værelser</th><th>Værelses-<br>pris</th>
+      <th class="r" title="Total i prisåret">Total ${gaester}<br>(prisår)</th><th class="r">Total ${gaester}<br>i ${indst.bryllupsaar}</th><th>Af budget</th><th class="r">Værelser</th><th>Værelses-<br>pris</th>
       <th>Fre</th><th>Søn</th><th>Links</th></tr></thead>`;
     const kanTraekke = $("#sort").value === "rangering" && !$("#filter-status").value;
     const body = rows.map((l) => {
-      const t = Calc.total(l, gaester), k = budgetKlasse(t);
+      const t = T(l, gaester), k = budgetKlasse(t);
       const pct = t === null ? 0 : Math.min(100, (t / cfg.budget) * 100);
       const adv = Calc.advarsler(l, gaester);
       return `<tr data-id="${esc(l.id)}" ${kanTraekke ? 'draggable="true"' : ""} class="${l.status === "Fravalgt" ? "dim" : ""}" title="${esc(l.noter)}">
@@ -224,11 +257,12 @@
         <td>${billeder(l)[0] ? `<img class="thumb" src="${esc(billeder(l)[0])}" alt="" loading="lazy">${billeder(l).length > 1 ? `<small class="muted">+${billeder(l).length - 1}</small>` : ""}` : '<span class="thumb empty"></span>'}</td>
         <td class="name">${esc(l.navn)}${adv.length ? ` <span class="warn-dot" title="${esc(adv.join(" · "))}">!</span>` : ""}<div class="sub">${esc(l.omraade)}</div></td>
         <td><span class="pill">${esc(l.status || "Idé")}</span></td>
-        <td>${"★".repeat(l.vurdering || 0)}</td>
+        <td>${kar(l) !== null ? `<span class="karakter">${karTxt(l)}</span>` : ""}</td>
         <td class="r">${n(l.pris_pr_person)}</td>
         <td class="r">${n(l.tillaeg_pr_person)}</td>
         <td class="r">${n(l.leje)}</td>
         <td class="r">${n(l.faste_tillaeg)}</td>
+        <td class="r muted">${Calc.kr(Calc.total(l, gaester))}${l.prisaar ? `<br><small>${l.prisaar}</small>` : ""}</td>
         <td class="r"><b class="${k}">${Calc.kr(t)}</b></td>
         <td><div class="bar mini"><span class="${k}" style="width:${pct}%"></span></div>${t === null ? "" : `<small class="muted">${Math.round((t / cfg.budget) * 100)}%</small>`}</td>
         <td class="r">${l.vaerelser ?? "?"}</td>
@@ -343,10 +377,12 @@
     const linjer = [
       ["Område", (l) => esc(l.omraade)],
       ["Status", (l) => esc(l.status)],
-      ["Total ved " + gaester, (l) => { const t = Calc.total(l, gaester); return `<b class="${budgetKlasse(t)}">${Calc.kr(t)}</b>`; }],
-      ["Total ved " + cfg.gaesterMin, (l) => Calc.kr(Calc.total(l, cfg.gaesterMin))],
-      ["Total ved " + cfg.gaesterMax, (l) => Calc.kr(Calc.total(l, cfg.gaesterMax))],
-      ["Tilbage af budget", (l) => { const t = Calc.total(l, gaester); return t === null ? "–" : Calc.kr(cfg.budget - t); }],
+      ["Prisår", (l) => l.prisaar || "?"],
+      [`Total ved ${gaester} (prisår)`, (l) => Calc.kr(Calc.total(l, gaester))],
+      [`Total ved ${gaester} i ${indst.bryllupsaar}`, (l) => { const t = T(l, gaester); return `<b class="${budgetKlasse(t)}">${Calc.kr(t)}</b>`; }],
+      [`Total ved ${cfg.gaesterMin} i ${indst.bryllupsaar}`, (l) => Calc.kr(T(l, cfg.gaesterMin))],
+      [`Total ved ${cfg.gaesterMax} i ${indst.bryllupsaar}`, (l) => Calc.kr(T(l, cfg.gaesterMax))],
+      ["Tilbage af budget", (l) => { const t = T(l, gaester); return t === null ? "–" : Calc.kr(cfg.budget - t); }],
       ["Pris/pers", (l) => Calc.kr(Calc.num(l.pris_pr_person))],
       ["Tillæg/pers", (l) => Calc.kr(Calc.num(l.tillaeg_pr_person) || 0)],
       ["Leje", (l) => Calc.kr(Calc.num(l.leje) || 0)],
@@ -356,7 +392,10 @@
       ["Værelsespris", (l) => esc(l.vaerelsespris) || "?"],
       ["Fredag", (l) => jaNej(l.fredag)],
       ["Søndag", (l) => jaNej(l.soendag)],
-      ["Vurdering", (l) => "★".repeat(l.vurdering || 0) || "–"]
+      ["Samlet karakter", (l) => (kar(l) === null ? "–" : `<b class="karakter">${karTxt(l)}</b>`)],
+      ...KRITERIER.map(([k, n]) => [n, (l) => (l.karakterer || {})[k] || "–"]),
+      ["Fordele", (l) => `<ul class="pc plus">${punkter(l.fordele).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`],
+      ["Ulemper", (l) => `<ul class="pc minus">${punkter(l.ulemper).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`]
     ];
     $("#compare").innerHTML = rows.length
       ? `<thead><tr><th></th>${rows.map((l) => `<th>${billeder(l)[0] ? `<img class="cmp-img" src="${esc(billeder(l)[0])}" alt="">` : ""}#${rangNr(l)} ${esc(l.navn)}</th>`).join("")}</tr></thead>
@@ -373,6 +412,7 @@
     $("#edit-title").textContent = l ? "Redigér lokation" : "Ny lokation";
     $("#delete").hidden = !l;
     redBilleder = l ? billeder(l).slice() : [];
+    KRITERIER.forEach(([k]) => (form.elements["kar_" + k].value = String((l && l.karakterer || {})[k] || "")));
     renderGalleri();
     for (const f of FELTER) {
       const v = l ? l[f] : (f === "status" ? "Idé" : "");
@@ -385,6 +425,8 @@
     e.preventDefault();
     const lok = redigerer ? { ...redigerer } : { rangering: lokationer.length + 1 };
     lok.billeder = redBilleder.slice();
+    lok.karakterer = {};
+    KRITERIER.forEach(([k]) => { const v = form.elements["kar_" + k].value; if (v) lok.karakterer[k] = Number(v); });
     for (const f of FELTER) {
       const v = form.elements[f].value.trim();
       if (TAL.includes(f)) lok[f] = v === "" ? null : Number(v);
@@ -417,6 +459,11 @@
     render();
   };
   $("#sort").onchange = render;
+  ["#prisstigning", "#bryllupsaar"].forEach((id) => ($(id).onchange = async () => {
+    indst = { ...indst, prisstigning: Number($("#prisstigning").value) || 0, bryllupsaar: Number($("#bryllupsaar").value) || 2030 };
+    render();
+    try { await info.set("indstillinger", indst); } catch (err) { alert("Kunne ikke gemme: " + err.message); }
+  }));
   $("#filter-status").onchange = render;
 
   document.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => {
@@ -455,7 +502,9 @@
 
   // Fælles hjælpere til de øvrige faner (modules.js)
   window.Bryllup = {
-    sb, esc, safeUrl, cfg,
+    sb, esc, safeUrl, cfg, info,
+    get lokationer() { return lokationer; },
+    get indst() { return indst; },
     setGaester(n) {
       if (!n) return;
       gaester = n;
@@ -464,7 +513,7 @@
     },
     valgtLokation() {
       const l = rangOrden()[0];
-      return l ? { navn: l.navn, total: Calc.total(l, gaester), gaester } : null;
+      return l ? { navn: l.navn, total: T(l, gaester), gaester } : null;
     }
   };
 

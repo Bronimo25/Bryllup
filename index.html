@@ -23,15 +23,23 @@
         <button data-view="lokationer" class="active">Lokationer</button>
         <button data-view="sammenlign">Sammenlign</button>
         <button data-view="gaester">Gæster</button>
+        <button data-view="overnatning">Overnatning</button>
+        <button data-view="bordplan">Bordplan</button>
         <button data-view="budget">Budget</button>
         <button data-view="tjekliste">Tjekliste</button>
+        <button data-view="program">Tidsplan</button>
         <button data-view="leverandoerer">Leverandører</button>
+        <button data-view="gaesteside">Gæsteside</button>
       </nav>
       <div class="side-box">
         <label class="guests">Gæster <strong id="guest-val">55</strong>
           <input id="guests" type="range" min="10" max="120" step="1" value="55">
         </label>
         <div class="budget-line">Budgetloft <strong id="budget-val"></strong></div>
+        <div class="row proj">
+          <label>Bryllupsår <input id="bryllupsaar" type="number" min="2026" max="2040" value="2030"></label>
+          <label>Prisstigning %/år <input id="prisstigning" type="number" step="0.5" min="0" max="15" value="3"></label>
+        </div>
       </div>
     </aside>
 
@@ -80,6 +88,10 @@
       <section id="view-budget" class="view" hidden></section>
       <section id="view-tjekliste" class="view" hidden></section>
       <section id="view-leverandoerer" class="view" hidden></section>
+      <section id="view-overnatning" class="view" hidden></section>
+      <section id="view-bordplan" class="view" hidden></section>
+      <section id="view-program" class="view" hidden></section>
+      <section id="view-gaesteside" class="view" hidden></section>
     </main>
   </div>
 
@@ -89,7 +101,7 @@
       <label>Navn <input name="navn" required></label>
       <label>Område <input name="omraade"></label>
       <label>Status <select name="status"></select></label>
-      <label>Vurdering (0-5) <input name="vurdering" type="number" min="0" max="5" step="1"></label>
+      <label>Prisår (året priserne gælder for) <input name="prisaar" type="number" inputmode="numeric" min="2020" max="2035" placeholder="fx 2027"></label>
       <fieldset class="gal-field">
         <legend>Billeder</legend>
         <div id="galleri" class="galleri"></div>
@@ -129,6 +141,14 @@
         <label>E-mail <input name="email" type="email"></label>
         <label>Hjemmeside <input name="hjemmeside" type="url" placeholder="https://"></label>
         <label>Prisliste/tilbud <input name="prislink" type="url" placeholder="https://"></label>
+      </fieldset>
+      <fieldset class="full-field">
+        <legend>Karakterer og vurdering</legend>
+        <div class="kar-grid"><label>Beliggenhed<select name="kar_beliggenhed"><option value="">–</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label><label>Lokaler og stemning<select name="kar_stemning"><option value="">–</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label><label>Mad og drikke<select name="kar_mad"><option value="">–</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label><label>Overnatning<select name="kar_overnatning"><option value="">–</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label><label>Weekendmulighed<select name="kar_weekend"><option value="">–</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label><label>Pris/værdi<select name="kar_vaerdi"><option value="">–</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label></div>
+        <div class="row">
+          <label>Fordele (én pr. linje) <textarea name="fordele" rows="4"></textarea></label>
+          <label>Ulemper (én pr. linje) <textarea name="ulemper" rows="4"></textarea></label>
+        </div>
       </fieldset>
       <label>Noter <textarea name="noter" rows="4"></textarea></label>
       <div class="actions">

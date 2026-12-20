@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Vi skal giftes</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <style>
+    :root { --ink: #2b2523; --muted: #7d726f; --accent: #7a5c58; --bg: #faf7f5; --line: #ece4e0; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); line-height: 1.6; }
+    header { text-align: center; padding: 70px 20px 50px; background: linear-gradient(180deg, #efe4df, var(--bg)); }
+    header h1 { font-family: Georgia, serif; font-weight: 400; font-size: clamp(2.2rem, 6vw, 3.6rem); margin: 0; color: var(--accent); }
+    header .navne { font-family: Georgia, serif; font-size: 1.4rem; margin-top: 6px; }
+    header .dato { letter-spacing: .15em; text-transform: uppercase; font-size: .9rem; color: var(--muted); margin-top: 14px; }
+    main { max-width: 760px; margin: 0 auto; padding: 0 20px 80px; }
+    section { margin-top: 44px; }
+    h2 { font-family: Georgia, serif; font-weight: 400; color: var(--accent); border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+    p { white-space: pre-line; }
+    .dag { margin-top: 18px; }
+    .dag h3 { margin: 0 0 6px; font-size: 1rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+    .punkt { display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+    .punkt b { color: var(--accent); }
+    .punkt small { color: var(--muted); display: block; }
+    .info { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+    .info div { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+    .info span { display: block; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    a { color: var(--accent); }
+    .tom { text-align: center; color: var(--muted); padding: 80px 20px; }
+  </style>
+</head>
+<body>
+  <div id="side"><p class="tom">Henter…</p></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script>
+  (async function () {
+    const cfg = window.BRYLLUP_CONFIG;
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const link = (t) => /^https?:\/\/\S+$/i.test(t || "") ? `<a href="${esc(t)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t);
+    const side = document.getElementById("side");
+    let info = null, program = [];
+    try {
+      if (cfg.supabaseUrl && window.supabase) {
+        const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey);
+        const [a, b] = await Promise.all([
+          sb.from("bryllup_info").select("vaerdi").eq("noegle", "gaesteside").maybeSingle(),
+          sb.from("bryllup_program").select("dag,tid,slut,punkt,sted").eq("vis_gaester", true)
+        ]);
+        if (a.error) throw a.error;
+        info = a.data && a.data.vaerdi;
+        program = b.data || [];
+      } else {
+        info = JSON.parse(localStorage.getItem("bryllup.info.gaesteside") || "null");
+        program = JSON.parse(localStorage.getItem("bryllup.bryllup_program") || "[]").filter((p) => p.vis_gaester);
+      }
+    } catch (e) {
+      side.innerHTML = `<p class="tom">Siden kunne ikke hentes lige nu.</p>`;
+      return;
+    }
+    if (!info || !info.synlig) {
+      side.innerHTML = `<p class="tom">Gæstesiden er ikke offentliggjort endnu.</p>`;
+      return;
+    }
+    document.title = info.titel || "Vi skal giftes";
+    const DAGE = ["Fredag", "Lørdag", "Søndag"];
+    const k = (t) => (!t ? "9" : t < "06" ? "2" + t : "1" + t);
+    const dage = DAGE.map((d) => [d, program.filter((p) => p.dag === d).sort((a, b) => k(a.tid).localeCompare(k(b.tid)))]).filter(([, p]) => p.length);
+    const kort = [["Hvornår", info.dato], ["Hvor", [info.sted, info.adresse].filter(Boolean).join(", ")], ["Dresscode", info.dresscode], ["Svar senest", info.svarfrist]].filter(([, v]) => v);
+    side.innerHTML = `
+      <header>
+        <h1>${esc(info.titel || "Vi skal giftes")}</h1>
+        ${info.navne ? `<div class="navne">${esc(info.navne)}</div>` : ""}
+        ${info.dato ? `<div class="dato">${esc(info.dato)}</div>` : ""}
+      </header>
+      <main>
+        ${info.velkomst ? `<section><p>${esc(info.velkomst)}</p></section>` : ""}
+        ${kort.length ? `<section class="info">${kort.map(([k, v]) => `<div><span>${k}</span>${esc(v)}</div>`).join("")}</section>` : ""}
+        ${dage.length ? `<section><h2>Program</h2>${dage.map(([d, ps]) => `<div class="dag"><h3>${d}</h3>${ps.map((p) =>
+          `<div class="punkt"><b>${esc(p.tid)}${p.slut ? "–" + esc(p.slut) : ""}</b><div>${esc(p.punkt)}${p.sted ? `<small>${esc(p.sted)}</small>` : ""}</div></div>`).join("")}</div>`).join("")}</section>` : ""}
+        ${info.overnatning ? `<section><h2>Overnatning</h2><p>${esc(info.overnatning)}</p></section>` : ""}
+        ${info.oenskeliste ? `<section><h2>Ønskeliste</h2><p>${link(info.oenskeliste)}</p></section>` : ""}
+        ${info.kontakt ? `<section><h2>Kontakt</h2><p>${esc(info.kontakt)}</p></section>` : ""}
+      </main>`;
+  })();
+  </script>
+</body>
+</html>

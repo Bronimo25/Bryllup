@@ -27,3 +27,9 @@ create policy "bryllup delete" on storage.objects for delete to authenticated us
 
 -- Migration bryllup_moduler (2026-12-20): bryllup_gaester, bryllup_budget, bryllup_tjekliste, bryllup_leverandoerer
 -- med RLS "allowed users all <tabel>" (is_allowed_user()). Budget og tjekliste seedet fra seed-moduler.js.
+
+-- Migration bryllup_udvidelser (2026-12-20)
+-- bryllup_lokationer: fordele, ulemper, karakterer jsonb, prisaar
+-- bryllup_gaester: bord, naetter, vaerelse, vaerelse_status
+-- Nye tabeller: bryllup_borde, bryllup_program, bryllup_info (noegle/vaerdi: 'indstillinger', 'gaesteside')
+-- Anon må kun læse bryllup_info hvor noegle = 'gaesteside' og bryllup_program hvor vis_gaester.

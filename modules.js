@@ -50,6 +50,11 @@
   const LEV_STATUS = ["Idé", "Kontaktet", "Tilbud modtaget", "Booket", "Fravalgt"];
   const LEV_KAT = ["Fotograf", "Video", "Musik/DJ", "Band", "Blomster", "Kage", "Påklædning", "Frisør/makeup", "Vielse", "Transport", "Toastmaster", "Andet"];
   const TIDSRAMMER = ["18-24 mdr før", "12-18 mdr før", "9-12 mdr før", "6-9 mdr før", "4-6 mdr før", "2-3 mdr før", "1 md før", "1 uge før", "Dagen", "Efter brylluppet"];
+  const DAGE = ["Fredag", "Lørdag", "Søndag"];
+  // Tider efter midnat (før kl. 6) hører til slutningen af dagen.
+  const tidNoegle = (t) => (!t ? "9" : t < "06" ? "2" + t : "1" + t);
+  const NAETTER = ["Fre", "Lør", "Fre+Lør"];
+  const VAER_STATUS = ["Ikke booket", "Reserveret", "Booket", "Betalt"];
   const personer = (g) => (Number(g.voksne) || 0) + (Number(g.boern) || 0);
 
   const MODULER = {
@@ -175,6 +180,7 @@
       filtre: [["ansvarlig", "Ansvarlig", ["Begge", "Rune", "Partner"]], ["faerdig", "Vis", [["false", "Mangler"], ["true", "Færdige"]]]],
       gruppe: (r) => r.tidsramme || "Uden tidsramme",
       gruppeOrden: TIDSRAMMER,
+      gruppeInfo: (rs) => `${rs.filter((r) => r.faerdig).length}/${rs.length}`,
       sorter: (a, b) => (a.sortering ?? 9999) - (b.sortering ?? 9999),
       opsummering(rows) {
         const f = rows.filter((r) => r.faerdig).length;
@@ -183,6 +189,70 @@
           <div class="stat wide"><div class="bar"><span class="under" style="width:${pct}%"></span></div><small class="muted">${pct}% klaret</small></div>`;
       },
       nyStandard: (rows) => ({ sortering: Math.max(0, ...rows.map((r) => r.sortering || 0)) + 1 })
+    },
+
+    program: {
+      table: "bryllup_program", titel: "Tidsplan for dagene", ny: "Tilføj programpunkt",
+      felter: [
+        { k: "punkt", l: "Programpunkt", req: true },
+        { k: "dag", l: "Dag", t: "select", o: DAGE },
+        { k: "tid", l: "Start", t: "time" },
+        { k: "slut", l: "Slut", t: "time" },
+        { k: "sted", l: "Sted" },
+        { k: "ansvarlig", l: "Ansvarlig" },
+        { k: "vis_gaester", l: "Vis på gæstesiden", t: "bool", def: true },
+        { k: "noter", l: "Noter", t: "textarea" }
+      ],
+      kolonner: [
+        ["tid", "Tid", (r) => `<b>${esc(r.tid)}${r.slut ? "–" + esc(r.slut) : ""}</b>`],
+        ["punkt", "Programpunkt", (r) => `<b>${esc(r.punkt)}</b>`],
+        ["sted", "Sted"], ["ansvarlig", "Ansvarlig"],
+        ["vis_gaester", "På gæsteside", null, "bool"],
+        ["noter", "Noter", (r) => `<span class="clip">${esc(r.noter)}</span>`]
+      ],
+      filtre: [["dag", "Dag", DAGE]],
+      gruppe: (r) => r.dag || "Lørdag",
+      gruppeOrden: DAGE,
+      gruppeInfo: (rs) => `${rs.length} punkter`,
+      sorter: (a, b) => tidNoegle(a.tid).localeCompare(tidNoegle(b.tid)),
+      opsummering(rows) {
+        return DAGE.map((d) => { const r = rows.filter((x) => x.dag === d).sort((a, b) => tidNoegle(a.tid).localeCompare(tidNoegle(b.tid)));
+          return `<div class="stat"><b>${r.length ? esc(r[0].tid) + "–" + esc(r[r.length - 1].slut || r[r.length - 1].tid) : "–"}</b><span>${d}: ${r.length} punkter</span></div>`; }).join("");
+      }
+    },
+
+    overnatning: {
+      table: "bryllup_gaester", titel: "Overnatning for gæster", ny: null,
+      tom: "Ingen gæster overnatter endnu. Sæt flueben i \"Overnat\" på gæstelisten.",
+      vis: (r) => r.overnatning && r.status !== "Kommer ikke",
+      felter: [
+        { k: "naetter", l: "Nætter", t: "select", o: NAETTER },
+        { k: "vaerelse", l: "Værelse (nr. eller navn)", ph: "fx 12 eller Tårnværelset" },
+        { k: "vaerelse_status", l: "Booking", t: "select", o: VAER_STATUS },
+        { k: "overnatning", l: "Overnatter", t: "bool" }
+      ],
+      kolonner: [
+        ["navn", "Gæst", (r) => `<b>${esc(r.navn)}</b>`],
+        ["personer", "Pers.", (r) => personer(r), "r"],
+        ["status", "Svar", (r) => `<span class="pill st-${slug(r.status)}">${esc(r.status)}</span>`],
+        ["naetter", "Nætter", (r) => esc(r.naetter) || "<span class='muted'>Ikke valgt</span>"],
+        ["vaerelse", "Værelse"],
+        ["vaerelse_status", "Booking", (r) => `<span class="pill st-${slug(r.vaerelse_status)}">${esc(r.vaerelse_status || "Ikke booket")}</span>`],
+        ["allergier", "Allergier"]
+      ],
+      filtre: [["naetter", "Nætter", NAETTER], ["vaerelse_status", "Booking", VAER_STATUS]],
+      sorter: (a, b) => (a.vaerelse || "zzz").localeCompare(b.vaerelse || "zzz", "da", { numeric: true }) || a.navn.localeCompare(b.navn, "da"),
+      opsummering(rows) {
+        const nat = (n) => sum(rows.filter((r) => (r.naetter || "").includes(n)), personer);
+        const vaer = new Set(rows.map((r) => r.vaerelse).filter(Boolean));
+        const lok = B.lokationer.slice().sort((a, b) => (a.rangering ?? 99) - (b.rangering ?? 99))[0];
+        return `<div class="stat"><b>${sum(rows, personer)}</b><span>personer overnatter</span></div>
+          <div class="stat"><b>${nat("Fre")}</b><span>fredag nat</span></div>
+          <div class="stat"><b>${nat("Lør")}</b><span>lørdag nat</span></div>
+          <div class="stat"><b>${vaer.size}${lok && lok.vaerelser ? " / " + lok.vaerelser : ""}</b><span>værelser fordelt${lok && lok.vaerelser ? " (" + esc(lok.navn) + ")" : ""}</span></div>
+          <div class="stat"><b class="under">${rows.filter((r) => r.vaerelse_status === "Booket").length}</b><span>booket</span></div>
+          ${lok && lok.vaerelsespris ? `<div class="stat wide"><span>Værelsespris hos ${esc(lok.navn)}: ${esc(lok.vaerelsespris)}. Gæsterne betaler selv.</span></div>` : ""}`;
+      }
     },
 
     leverandoerer: {
@@ -229,10 +299,10 @@
   const data = {};
   const tilstand = {};
 
-  async function hent(navn) {
+  let hent = async function (navn) {
     const m = MODULER[navn];
     try { data[navn] = await db.list(m.table); render(navn); }
-    catch (e) { $(`#view-${navn} .m-body`).innerHTML = `<p class="error">Kunne ikke hente: ${esc(e.message)}</p>`; }
+    catch (e) { $(`#view-${navn}`).innerHTML = `<p class="error">Kunne ikke hente: ${esc(e.message)}</p>`; }
   }
 
   function render(navn) {
@@ -245,16 +315,16 @@
           <label>Søg <input class="m-q" type="search"></label>
           ${m.filtre.map(([k, l, o]) => `<label>${l}<select data-f="${k}"><option value="">Alle</option>
             ${o.map((x) => (Array.isArray(x) ? `<option value="${x[0]}">${x[1]}</option>` : `<option>${esc(x)}</option>`)).join("")}</select></label>`).join("")}
-          <button class="primary m-add">+ ${m.ny}</button>
+          ${m.ny ? `<button class="primary m-add">+ ${m.ny}</button>` : ""}
         </div>
         <div class="stats m-sum"></div>
         <div class="table-wrap"><table class="grid m-table"></table></div>`;
       $(".m-q", sek).oninput = (e) => { st.q = e.target.value.toLowerCase(); render(navn); };
       sek.querySelectorAll("select[data-f]").forEach((s) => (s.onchange = () => { st.f[s.dataset.f] = s.value; render(navn); }));
-      $(".m-add", sek).onclick = () => aabn(navn, null);
+      if (m.ny) $(".m-add", sek).onclick = () => aabn(navn, null);
       $(".m-sum", sek).onclick = (e) => { const a = e.target.closest("[data-act]"); if (a) m.handling[a.dataset.act](a); };
     }
-    const alle = data[navn] || [];
+    const alle = (data[navn] || []).filter(m.vis || (() => true));
     const rows = alle.filter((r) =>
       (!st.q || Object.values(r).some((v) => typeof v === "string" && v.toLowerCase().includes(st.q))) &&
       Object.entries(st.f).every(([k, v]) => !v || String(r[k] ?? false) === v)
@@ -271,10 +341,10 @@
       const grp = {};
       rows.forEach((r) => (grp[m.gruppe(r)] ||= []).push(r));
       const orden = Object.keys(grp).sort((a, b) => idx(m.gruppeOrden, a) - idx(m.gruppeOrden, b));
-      body = orden.map((g) => `<tr class="grp"><th colspan="${m.kolonner.length}">${esc(g)} <span class="muted">${grp[g].filter((r) => r.faerdig).length}/${grp[g].length}</span></th></tr>` + grp[g].map(tr).join("")).join("");
+      body = orden.map((g) => `<tr class="grp"><th colspan="${m.kolonner.length}">${esc(g)} <span class="muted">${m.gruppeInfo ? m.gruppeInfo(grp[g]) : ""}</span></th></tr>` + grp[g].map(tr).join("")).join("");
     } else body = rows.map(tr).join("");
     const tbl = $(".m-table", sek);
-    tbl.innerHTML = thead + `<tbody>${body || `<tr><td colspan="${m.kolonner.length}" class="hint">Intet endnu. Tryk "+ ${m.ny}".</td></tr>`}</tbody>` + (m.fod ? `<tfoot>${m.fod(rows)}</tfoot>` : "");
+    tbl.innerHTML = thead + `<tbody>${body || `<tr><td colspan="${m.kolonner.length}" class="hint">${m.tom || `Intet endnu. Tryk "+ ${m.ny}".`}</td></tr>`}</tbody>` + (m.fod ? `<tfoot>${m.fod(rows)}</tfoot>` : "");
     tbl.querySelectorAll("tbody tr[data-id]").forEach((el) => {
       const r = alle.find((x) => String(x.id) === el.dataset.id);
       el.onclick = (e) => { if (!e.target.closest("a, input, button")) aabn(navn, r); };
@@ -333,7 +403,110 @@
     catch (err) { alert("Kunne ikke slette: " + err.message); }
   };
 
+  // ---------- Bordplan ----------
+  const BORD_FELTER = [{ k: "navn", l: "Bordnavn", req: true }, { k: "pladser", l: "Pladser", t: "number", def: 8 },
+    { k: "form", l: "Form", t: "select", o: ["Rund", "Langbord", "Brudebord"] }];
+  MODULER.borde = { table: "bryllup_borde", ny: "Tilføj bord", felter: BORD_FELTER,
+    nyStandard: (rows) => ({ sortering: Math.max(0, ...rows.map((r) => r.sortering || 0)) + 1 }) };
+
+  async function bordplan() {
+    const sek = $("#view-bordplan");
+    try {
+      [data.gaester, data.borde] = await Promise.all([db.list("bryllup_gaester"), db.list("bryllup_borde")]);
+    } catch (e) { sek.innerHTML = `<p class="error">Kunne ikke hente: ${esc(e.message)}</p>`; return; }
+    tegnBordplan();
+  }
+
+  function tegnBordplan() {
+    const sek = $("#view-bordplan");
+    const gaester = (data.gaester || []).filter((g) => !["Kommer ikke", "Ikke inviteret"].includes(g.status)).sort((a, b) => a.navn.localeCompare(b.navn, "da"));
+    const borde = (data.borde || []).slice().sort((a, b) => (a.sortering ?? 99) - (b.sortering ?? 99));
+    const bordIds = new Set(borde.map((b) => String(b.id)));
+    const ved = (id) => gaester.filter((g) => String(g.bord) === String(id));
+    const uplac = gaester.filter((g) => !bordIds.has(String(g.bord)));
+    const placeret = sum(gaester.filter((g) => bordIds.has(String(g.bord))), personer);
+    const pladser = sum(borde, (b) => b.pladser);
+    const valg = (g) => `<select class="bp-sel" data-g="${esc(g.id)}"><option value="">Uden bord</option>${borde.map((b) => `<option value="${esc(b.id)}" ${String(g.bord) === String(b.id) ? "selected" : ""}>${esc(b.navn)}</option>`).join("")}</select>`;
+    const chip = (g) => `<div class="chip" draggable="true" data-g="${esc(g.id)}" title="${esc(g.allergier ? "Allergier: " + g.allergier : "")}">
+      <span><b>${esc(g.navn)}</b> <small class="muted">${personer(g)} pers.${g.allergier ? " · ⚠" : ""}</small></span>${valg(g)}</div>`;
+    sek.innerHTML = `
+      <div class="toolbar"><h2>Bordplan</h2><span class="spacer"></span><button class="primary bp-add">+ Tilføj bord</button></div>
+      <div class="stats">
+        <div class="stat"><b>${placeret} / ${sum(gaester, personer)}</b><span>personer placeret</span></div>
+        <div class="stat"><b>${borde.length}</b><span>borde</span></div>
+        <div class="stat"><b class="${pladser < sum(gaester, personer) ? "over" : "under"}">${pladser}</b><span>pladser i alt</span></div>
+        <div class="stat wide"><span class="muted">Træk gæster mellem borde, eller vælg bord i listen. Klik på et bords navn for at rette det. Gæster med "Kommer ikke" vises ikke.</span></div>
+      </div>
+      <div class="bp">
+        <div class="bp-col card bp-drop" data-bord="">
+          <h3>Uden bord <span class="muted">(${sum(uplac, personer)})</span></h3>
+          ${uplac.map(chip).join("") || '<p class="hint">Alle er placeret.</p>'}
+        </div>
+        <div class="bp-borde">
+          ${borde.map((b) => { const p = sum(ved(b.id), personer);
+            return `<div class="card bp-drop bord ${p > b.pladser ? "fuld" : ""}" data-bord="${esc(b.id)}">
+              <h3><button class="link bp-edit" data-b="${esc(b.id)}">${esc(b.navn)}</button>
+                <span class="${p > b.pladser ? "over" : "muted"}">${p}/${b.pladser}</span></h3>
+              <small class="muted">${esc(b.form)}</small>
+              ${ved(b.id).map(chip).join("")}
+            </div>`; }).join("") || '<p class="hint">Ingen borde endnu. Tryk "+ Tilføj bord".</p>'}
+        </div>
+      </div>`;
+    const flyt = async (gid, bord) => {
+      const g = data.gaester.find((x) => String(x.id) === String(gid));
+      if (!g || String(g.bord || "") === String(bord)) return;
+      g.bord = bord;
+      tegnBordplan();
+      try { await db.save("bryllup_gaester", g, ["bord"]); } catch (err) { alert("Kunne ikke gemme: " + err.message); bordplan(); }
+    };
+    sek.querySelectorAll(".bp-sel").forEach((s) => (s.onchange = () => flyt(s.dataset.g, s.value)));
+    sek.querySelectorAll(".chip").forEach((c) => (c.ondragstart = (e) => e.dataTransfer.setData("text/plain", c.dataset.g)));
+    sek.querySelectorAll(".bp-drop").forEach((d) => {
+      d.ondragover = (e) => { e.preventDefault(); d.classList.add("over-drop"); };
+      d.ondragleave = () => d.classList.remove("over-drop");
+      d.ondrop = (e) => { e.preventDefault(); d.classList.remove("over-drop"); flyt(e.dataTransfer.getData("text/plain"), d.dataset.bord); };
+    });
+    $(".bp-add", sek).onclick = () => aabn("borde", null);
+    sek.querySelectorAll(".bp-edit").forEach((b) => (b.onclick = () => aabn("borde", data.borde.find((x) => String(x.id) === b.dataset.b))));
+  }
+
+  // ---------- Gæsteside (redigering) ----------
+  const GS_FELTER = [
+    ["titel", "Overskrift"], ["navne", "Jeres navne", "fx Rune & ..."], ["dato", "Dato", "fx Lørdag 15. juni 2030"],
+    ["sted", "Sted"], ["adresse", "Adresse"], ["svarfrist", "Svarfrist"], ["dresscode", "Dresscode"],
+    ["velkomst", "Velkomsttekst", "", true], ["overnatning", "Overnatning (info til gæster)", "", true],
+    ["oenskeliste", "Ønskeliste (link eller tekst)"], ["kontakt", "Kontakt (toastmaster, telefon m.m.)", "", true]
+  ];
+  async function gaesteside() {
+    const sek = $("#view-gaesteside");
+    let v;
+    try { v = (await B.info.get("gaesteside")) || {}; } catch (e) { sek.innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+    const url = new URL("gaest.html", location.href).href;
+    sek.innerHTML = `
+      <div class="toolbar"><h2>Gæsteside</h2><span class="spacer"></span>
+        <a class="btn" href="gaest.html" target="_blank" rel="noopener">Åbn gæstesiden</a></div>
+      <div class="stats"><div class="stat wide"><span>Adresse til gæsterne: <b>${esc(url)}</b>. Siden kræver ikke login og viser teksten herunder og de programpunkter, der er markeret "På gæsteside" i Tidsplan.</span></div></div>
+      <form class="card gs-form">
+        <label class="chk full"><input type="checkbox" name="synlig" ${v.synlig ? "checked" : ""}> Gæstesiden er offentliggjort</label>
+        ${GS_FELTER.map(([k, l, ph, lang]) => lang
+          ? `<label class="full">${l}<textarea name="${k}" rows="3" placeholder="${esc(ph || "")}">${esc(v[k] || "")}</textarea></label>`
+          : `<label>${l}<input name="${k}" value="${esc(v[k] || "")}" placeholder="${esc(ph || "")}"></label>`).join("")}
+        <div class="actions full"><span class="spacer"></span><small class="muted gs-status"></small><button class="primary" type="submit">Gem gæsteside</button></div>
+      </form>`;
+    $(".gs-form", sek).onsubmit = async (e) => {
+      e.preventDefault();
+      const f = e.target.elements, ny = { synlig: f.synlig.checked };
+      GS_FELTER.forEach(([k]) => (ny[k] = f[k].value.trim()));
+      try { await B.info.set("gaesteside", ny); $(".gs-status", sek).textContent = "Gemt"; }
+      catch (err) { alert("Kunne ikke gemme: " + err.message); }
+    };
+  }
+
+  const EGNE = { bordplan, gaesteside };
+  const gammelHent = hent;
+  hent = async (navn) => (navn === "borde" ? bordplan() : gammelHent(navn));
+
   // ---------- Kobling til appen ----------
-  B.onView = (v) => { if (MODULER[v]) hent(v); };
+  B.onView = (v) => { if (EGNE[v]) EGNE[v](); else if (MODULER[v] && MODULER[v].titel) hent(v); };
   B.moduler = Object.keys(MODULER);
 })();

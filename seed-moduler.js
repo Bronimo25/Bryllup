@@ -40,7 +40,15 @@
     ["Efter brylluppet", "Gæster", "Send tak-kort"]
   ].map(([tidsramme, kategori, titel], i) => ({ tidsramme, kategori, titel, frist: null, ansvarlig: "Begge", faerdig: false, noter: "", sortering: i + 1 }));
 
-  const api = { bryllup_budget: budget, bryllup_tjekliste: tjek, bryllup_gaester: [], bryllup_leverandoerer: [] };
+  const program = [
+    ["Fredag", "17:00", "Ankomst og indtjekning", true], ["Fredag", "19:00", "Fredagsmiddag/grill", true],
+    ["Lørdag", "13:00", "Vielse", true], ["Lørdag", "14:00", "Velkomstdrink og kransekage", true],
+    ["Lørdag", "15:00", "Fotos af brudeparret", false], ["Lørdag", "18:00", "Middag med taler", true],
+    ["Lørdag", "22:00", "Brudevals", true], ["Lørdag", "22:30", "Fest og dans", true],
+    ["Lørdag", "00:00", "Natmad", true], ["Søndag", "10:00", "Brunch", true]
+  ].map(([dag, tid, punkt, vis_gaester]) => ({ dag, tid, slut: "", punkt, sted: "", ansvarlig: "", noter: "", vis_gaester }));
+
+  const api = { bryllup_budget: budget, bryllup_tjekliste: tjek, bryllup_gaester: [], bryllup_leverandoerer: [], bryllup_program: program, bryllup_borde: [] };
   if (typeof module !== "undefined") module.exports = api;
   else root.SEED_MODULER = api;
 })(this);

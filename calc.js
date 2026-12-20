@@ -22,11 +22,24 @@
     return a;
   }
 
+  // Fremskriver en pris fra prisåret til bryllupsåret med en fast årlig stigning i procent.
+  function fremskriv(belob, prisaar, maalaar, pct) {
+    if (belob === null) return null;
+    const aar = Math.max(0, (num(maalaar) || 0) - (num(prisaar) || num(maalaar) || 0));
+    return belob * Math.pow(1 + (num(pct) || 0) / 100, aar);
+  }
+
+  // Gennemsnit af de udfyldte karakterer (1-5), eller null.
+  function karakter(k) {
+    const v = Object.values(k || {}).map(num).filter((x) => x !== null && x > 0);
+    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+  }
+
   function kr(v) {
     return v === null ? "–" : Math.round(v).toLocaleString("da-DK") + " kr";
   }
 
-  const api = { total, advarsler, kr, num };
+  const api = { total, advarsler, kr, num, fremskriv, karakter };
   if (typeof module !== "undefined") module.exports = api;
   else root.Calc = api;
 })(this);

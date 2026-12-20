@@ -16,4 +16,11 @@ assert.strictEqual(total({ pris_pr_person: "2000", faste_tillaeg: "5000" }, 50),
 assert.deepStrictEqual(advarsler({ pris_pr_person: 1, min_gaester: 55 }, 50), ["Min. 55 gæster, der betales for 55"]);
 assert.deepStrictEqual(advarsler({ pris_pr_person: 1, max_gaester: 50 }, 60), ["Maks. 50 gæster"]);
 assert.strictEqual(kr(null), "–");
+const { fremskriv, karakter } = require("./calc.js");
+assert.strictEqual(Math.round(fremskriv(100000, 2026, 2030, 3)), 112551);
+assert.strictEqual(fremskriv(100000, 2030, 2030, 3), 100000);
+assert.strictEqual(fremskriv(100000, null, 2030, 3), 100000);
+assert.strictEqual(fremskriv(null, 2026, 2030, 3), null);
+assert.strictEqual(karakter({ a: 4, b: 5, c: null }), 4.5);
+assert.strictEqual(karakter({}), null);
 console.log("Alle tests bestået");
