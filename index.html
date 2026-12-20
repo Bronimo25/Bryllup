@@ -3,23 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#7a5c58">
+  <meta name="theme-color" content="#b5837a">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Bryllup">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="apple-touch-icon" href="icon-180.png">
   <title>Bryllup</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="laster">
   <div class="shell">
     <aside class="sidebar">
       <div class="brand">
-        <h1>Vores bryllup</h1>
+        <h1><img class="brand-ikon" src="icon.svg" alt=""> Vores bryllup</h1>
         <span id="sync" class="sync"></span>
       </div>
       <nav class="tabs">
@@ -37,6 +37,7 @@
         <button data-view="gaesteside">Gæsteside</button>
       </nav>
       <div class="side-box">
+        <button class="link logud" id="logud" hidden>Log ud</button>
         <label class="guests">Gæster <strong id="guest-val">55</strong>
           <input id="guests" type="range" min="10" max="120" step="1" value="55">
         </label>
@@ -52,11 +53,11 @@
     <main id="app">
       <section id="view-login" class="view" hidden>
         <div class="card login">
-          <h2>Log ind</h2>
+          <div class="login-brand"><img class="login-ring" src="icon.svg" alt=""><h1>Vores bryllup</h1><p>Log ind for at fortsætte</p></div>
           <form id="login-form">
             <label>E-mail <input type="email" name="email" required autocomplete="email"></label>
             <label>Adgangskode <input type="password" name="password" required autocomplete="current-password"></label>
-            <button class="primary" type="submit">Log ind</button>
+            <button class="primary" type="submit" id="login-btn">Log ind</button>
             <p id="login-error" class="error"></p>
           </form>
         </div>
@@ -187,7 +188,8 @@
     <div id="lb-strip" class="lb-strip"></div>
   </dialog>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+  <script src="passkey.js"></script>
   <script src="config.js"></script>
   <script src="seed.js"></script>
   <script src="calc.js"></script>

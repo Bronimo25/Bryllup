@@ -15,7 +15,7 @@
 
   // ---------- Datalag ----------
   const sb = cfg.supabaseUrl && cfg.supabaseKey && window.supabase
-    ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey) : null;
+    ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { experimental: { passkey: true } } }) : null;
 
   const localStore = {
     key: "bryllup.lokationer",
@@ -486,25 +486,47 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !dlg.open) reload(); });
 
   // ---------- Login ----------
+  // Uden login vises kun login-siden: ingen menu, sidebar eller data.
+  function visLogin() {
+    document.body.classList.remove("laster");
+    document.body.classList.add("ude");
+    showView("login");
+  }
   async function start() {
-    if (!sb) return reload();
+    if (!sb) { document.body.classList.remove("laster"); return reload(); }
     const { data } = await sb.auth.getSession();
-    if (!data.session) {
-      showView("login");
-      document.querySelector(".tabs").hidden = true;
-      return;
-    }
+    if (!data.session) return visLogin();
+    document.body.classList.remove("laster", "ude");
+    $("#logud").hidden = false;
     reload();
+  }
+  if (sb) {
+    $("#logud").onclick = async () => { await sb.auth.signOut({ scope: "local" }); location.reload(); };
+    sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") visLogin(); });
+  }
+
+  // Face ID (passkeys) via den fælles passkey.js fra familiens andre apps (RP ID bronimo.dk).
+  function efterLogin(medAdgangskode) {
+    document.body.classList.remove("laster", "ude");
+    $("#logud").hidden = false;
+    showView("overblik");
+    reload();
+    if (medAdgangskode && window.BronimoPasskey) BronimoPasskey.offer(sb);
+  }
+  if (sb && window.BronimoPasskey) {
+    BronimoPasskey.attachLogin(sb, {
+      after: $("#login-btn"),
+      msg: (t) => ($("#login-error").textContent = t),
+      onSession: () => efterLogin(false)
+    });
   }
 
   $("#login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = e.target.elements;
     const { error } = await sb.auth.signInWithPassword({ email: f.email.value, password: f.password.value });
-    if (error) { $("#login-error").textContent = "Login fejlede: " + error.message; return; }
-    document.querySelector(".tabs").hidden = false;
-    showView("overblik");
-    reload();
+    if (error) { $("#login-error").textContent = error.message === "Invalid login credentials" ? "Forkert e-mail eller adgangskode." : "Login fejlede: " + error.message; return; }
+    efterLogin(true);
   });
 
   // Fælles hjælpere til de øvrige faner (modules.js)
