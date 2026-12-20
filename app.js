@@ -548,6 +548,9 @@
     }
   };
 
+  // Billeder, der ikke kan hentes (fx et link der er flyttet), skjules i stedet for at vises som brudte.
+  document.addEventListener("error", (e) => { if (e.target && e.target.tagName === "IMG") e.target.classList.add("brudt"); }, true);
+
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   start();
 })();

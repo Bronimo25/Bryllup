@@ -318,3 +318,4 @@ body.ude #view-login { width: 100%; }
 .brand h1 { display: flex; align-items: center; gap: 10px; }
 .brand-ikon { width: 34px; height: 34px; border-radius: 10px; flex: none; }
 .brand h1 { font-size: 1.6rem; white-space: nowrap; }
+img.brudt { visibility: hidden; }

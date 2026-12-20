@@ -1,5 +1,5 @@
 // Netværk først, cache som reserve, så appen åbner offline.
-const C = "bryllup-v7";
+const C = "bryllup-v8";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", (e) => {
