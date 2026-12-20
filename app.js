@@ -109,6 +109,7 @@
     $("#guest-val").textContent = gaester;
     $("#guests").value = gaester;
     document.querySelectorAll(".guest-echo").forEach((e) => (e.textContent = gaester));
+    $("#budget-val").textContent = Calc.kr(cfg.budget);
 
     const list = $("#list");
     const rows = sorteret();
@@ -148,14 +149,58 @@
           <button class="link edit">Redigér</button>
         </div>`;
       el.querySelector(".edit").onclick = () => openEditor(l);
-      el.querySelector(".pick input").onchange = (e) => {
-        if (e.target.checked) fravalgtISammenligning.delete(l.id); else fravalgtISammenligning.add(l.id);
-        localStorage.setItem("bryllup.skjult", JSON.stringify([...fravalgtISammenligning]));
-        renderCompare();
-      };
+      el.querySelector(".pick input").onchange = (e) => togglePick(l.id, e.target.checked);
       list.appendChild(el);
     }
+    renderTable(rows);
     renderCompare();
+  }
+
+  function renderTable(rows) {
+    $("#count").textContent = `(${rows.length})`;
+    const n = (v) => (v === null || v === undefined || v === "" ? "–" : Calc.kr(Calc.num(v)));
+    const head = `<thead><tr>
+      <th title="Vis i sammenligning">☑</th><th>Navn</th><th>Status</th><th>★</th>
+      <th class="r">Pris/pers</th><th class="r">Tillæg<br>/pers</th><th class="r">Leje</th><th class="r">Faste<br>tillæg</th>
+      <th class="r">Total ved ${gaester}</th><th>Af budget</th><th class="r">Værelser</th><th>Værelses-<br>pris</th>
+      <th>Fre</th><th>Søn</th><th>Links</th></tr></thead>`;
+    const body = rows.map((l) => {
+      const t = Calc.total(l, gaester), k = budgetKlasse(t);
+      const pct = t === null ? 0 : Math.min(100, (t / cfg.budget) * 100);
+      const adv = Calc.advarsler(l, gaester);
+      return `<tr data-id="${esc(l.id)}" class="${l.status === "Fravalgt" ? "dim" : ""}" title="${esc(l.noter)}">
+        <td><input type="checkbox" class="pick" ${fravalgtISammenligning.has(l.id) ? "" : "checked"}></td>
+        <td class="name">${esc(l.navn)}${adv.length ? ` <span class="warn-dot" title="${esc(adv.join(" · "))}">!</span>` : ""}<div class="sub">${esc(l.omraade)}</div></td>
+        <td><span class="pill">${esc(l.status || "Idé")}</span></td>
+        <td>${"★".repeat(l.vurdering || 0)}</td>
+        <td class="r">${n(l.pris_pr_person)}</td>
+        <td class="r">${n(l.tillaeg_pr_person)}</td>
+        <td class="r">${n(l.leje)}</td>
+        <td class="r">${n(l.faste_tillaeg)}</td>
+        <td class="r"><b class="${k}">${Calc.kr(t)}</b></td>
+        <td><div class="bar mini"><span class="${k}" style="width:${pct}%"></span></div>${t === null ? "" : `<small class="muted">${Math.round((t / cfg.budget) * 100)}%</small>`}</td>
+        <td class="r">${l.vaerelser ?? "?"}</td>
+        <td>${esc(l.vaerelsespris) || "?"}</td>
+        <td>${jaNej(l.fredag)}</td><td>${jaNej(l.soendag)}</td>
+        <td class="links">
+          ${safeUrl(l.hjemmeside) ? `<a href="${esc(l.hjemmeside)}" target="_blank" rel="noopener">Web</a>` : ""}
+          ${safeUrl(l.prislink) ? `<a href="${esc(l.prislink)}" target="_blank" rel="noopener">Priser</a>` : ""}
+          ${l.email ? `<a href="mailto:${esc(l.email)}">Mail</a>` : ""}
+        </td></tr>`;
+    }).join("");
+    const tbl = $("#loktable");
+    tbl.innerHTML = head + `<tbody>${body}</tbody>`;
+    tbl.querySelectorAll("tbody tr").forEach((tr) => {
+      const l = lokationer.find((x) => String(x.id) === tr.dataset.id);
+      tr.onclick = (e) => { if (!e.target.closest("a, input")) openEditor(l); };
+      tr.querySelector(".pick").onchange = (e) => togglePick(l.id, e.target.checked);
+    });
+  }
+
+  function togglePick(id, on) {
+    if (on) fravalgtISammenligning.delete(id); else fravalgtISammenligning.add(id);
+    localStorage.setItem("bryllup.skjult", JSON.stringify([...fravalgtISammenligning]));
+    render();
   }
 
   function renderCompare() {

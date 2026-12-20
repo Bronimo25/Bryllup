@@ -13,30 +13,45 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="top">
-    <h1>Vores bryllup</h1>
-    <span id="sync" class="sync"></span>
-  </header>
-
-  <main id="app">
-    <section id="view-login" class="view" hidden>
-      <div class="card">
-        <h2>Log ind</h2>
-        <form id="login-form">
-          <label>E-mail <input type="email" name="email" required autocomplete="email"></label>
-          <label>Adgangskode <input type="password" name="password" required autocomplete="current-password"></label>
-          <button class="primary" type="submit">Log ind</button>
-          <p id="login-error" class="error"></p>
-        </form>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <h1>Vores bryllup</h1>
+        <span id="sync" class="sync"></span>
       </div>
-    </section>
-
-    <section id="view-lokationer" class="view">
-      <div class="controls card">
-        <label class="guests">Gæster: <strong id="guest-val">55</strong>
+      <nav class="tabs">
+        <button data-view="lokationer" class="active">Lokationer</button>
+        <button data-view="sammenlign">Sammenlign</button>
+        <button data-view="snart" data-title="Gæsteliste">Gæster</button>
+        <button data-view="snart" data-title="Budget">Budget</button>
+        <button data-view="snart" data-title="Tjekliste">Tjekliste</button>
+        <button data-view="snart" data-title="Leverandører">Leverandører</button>
+      </nav>
+      <div class="side-box">
+        <label class="guests">Gæster <strong id="guest-val">55</strong>
           <input id="guests" type="range" min="30" max="80" step="1" value="55">
         </label>
-        <div class="row">
+        <div class="budget-line">Budgetloft <strong id="budget-val"></strong></div>
+      </div>
+    </aside>
+
+    <main id="app">
+      <section id="view-login" class="view" hidden>
+        <div class="card login">
+          <h2>Log ind</h2>
+          <form id="login-form">
+            <label>E-mail <input type="email" name="email" required autocomplete="email"></label>
+            <label>Adgangskode <input type="password" name="password" required autocomplete="current-password"></label>
+            <button class="primary" type="submit">Log ind</button>
+            <p id="login-error" class="error"></p>
+          </form>
+        </div>
+      </section>
+
+      <section id="view-lokationer" class="view">
+        <div class="toolbar">
+          <h2>Lokationer <span id="count" class="muted"></span></h2>
+          <span class="spacer"></span>
           <label>Sortér
             <select id="sort">
               <option value="total">Totalpris</option>
@@ -48,34 +63,26 @@
           <label>Status
             <select id="filter-status"><option value="">Alle</option></select>
           </label>
+          <button id="add" class="primary">+ Tilføj lokation</button>
         </div>
-      </div>
-      <div id="list"></div>
-      <button id="add" class="fab" aria-label="Tilføj lokation">+</button>
-    </section>
+        <div class="table-wrap desktop-only"><table id="loktable" class="grid"></table></div>
+        <div id="list" class="mobile-only"></div>
+      </section>
 
-    <section id="view-sammenlign" class="view" hidden>
-      <p class="hint">Sammenligning ved <strong class="guest-echo"></strong> gæster. Vælg hvilke steder der vises under Lokationer (☑).</p>
-      <div class="table-wrap"><table id="compare"></table></div>
-    </section>
+      <section id="view-sammenlign" class="view" hidden>
+        <div class="toolbar"><h2>Sammenlign</h2></div>
+        <p class="hint">Side om side ved <strong class="guest-echo"></strong> gæster. Fjern fluebenet under Lokationer for at skjule et sted her.</p>
+        <div class="table-wrap"><table id="compare" class="grid"></table></div>
+      </section>
 
-    <section id="view-snart" class="view" hidden>
-      <div class="card">
-        <h2 id="snart-title"></h2>
-        <p>Kommer i en senere version.</p>
-      </div>
-    </section>
-  </main>
+      <section id="view-snart" class="view" hidden>
+        <div class="toolbar"><h2 id="snart-title"></h2></div>
+        <div class="card"><p>Kommer i en senere version.</p></div>
+      </section>
+    </main>
+  </div>
 
-  <nav class="tabs">
-    <button data-view="lokationer" class="active">Lokationer</button>
-    <button data-view="sammenlign">Sammenlign</button>
-    <button data-view="snart" data-title="Gæsteliste">Gæster</button>
-    <button data-view="snart" data-title="Budget">Budget</button>
-    <button data-view="snart" data-title="Tjekliste">Tjekliste</button>
-  </nav>
-
-  <dialog id="editor">
+<dialog id="editor">
     <form id="edit-form" method="dialog">
       <h2 id="edit-title">Lokation</h2>
       <label>Navn <input name="navn" required></label>
