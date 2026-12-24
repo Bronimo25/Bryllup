@@ -46,6 +46,31 @@
     .res button { flex: 1; }
     .res button { padding: 8px 14px; border: 0; border-radius: 999px; background: var(--accent); color: #fff; font: inherit; cursor: pointer; }
     .msg { color: #6f9a7c; font-size: .85rem; }
+  
+    /* UI-løft */
+    body { -webkit-font-smoothing: antialiased; }
+    header { position: relative; overflow: hidden; padding: 90px 20px 64px; }
+    header::before, header::after { content: ""; position: absolute; border-radius: 50%; pointer-events: none; }
+    header::before { width: 380px; height: 380px; left: -120px; top: -160px; background: radial-gradient(circle, rgba(181,131,122,.22), transparent 70%); }
+    header::after { width: 320px; height: 320px; right: -100px; bottom: -150px; background: radial-gradient(circle, rgba(201,169,110,.22), transparent 70%); }
+    header h1 { font-weight: 500; letter-spacing: .01em; position: relative; }
+    header .navne { font-size: 1.7rem; font-style: italic; position: relative; }
+    header .dato { position: relative; display: inline-block; padding: 6px 18px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.6); }
+    h2 { font-size: 2rem; font-weight: 500; text-align: center; border-bottom: 0; position: relative; padding-bottom: 14px; }
+    h2::after { content: "◆"; position: absolute; left: 50%; bottom: -2px; transform: translateX(-50%); font-size: .6rem; color: #c9a96e; background: var(--bg); padding: 0 10px; }
+    h2::before { content: ""; position: absolute; left: 0; right: 0; bottom: 5px; border-top: 1px solid var(--line); }
+    .info div { border: 0; border-radius: 16px; box-shadow: 0 6px 24px rgba(120,80,70,.08); padding: 18px; font-size: 1.05rem; }
+    .punkt { border-bottom: 1px solid var(--line); padding: 12px 0; }
+    .punkt b { font-family: "Cormorant Garamond", Georgia, serif; font-size: 1.3rem; font-weight: 600; }
+    .gave { transition: transform .25s, box-shadow .25s; }
+    .gave:not(.taget):hover { transform: translateY(-3px); box-shadow: 0 12px 32px rgba(120,80,70,.14); }
+    .g-img { height: 170px; }
+    .res input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px rgba(181,131,122,.25); }
+    .res button { background: linear-gradient(135deg, #c4948b, var(--accent)); box-shadow: 0 4px 12px rgba(181,131,122,.35); font-weight: 500; transition: transform .15s, box-shadow .2s; }
+    .res button:hover { box-shadow: 0 6px 16px rgba(181,131,122,.45); }
+    .res button:active { transform: scale(.97); }
+    main > section { animation: up .5s both; } @keyframes up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { main > section { animation: none; } }
   </style>
 </head>
 <body>
