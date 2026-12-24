@@ -445,55 +445,121 @@
     catch (err) { toast("Kunne ikke slette: " + err.message, true); }
   };
 
-  // ---------- Bordplan ----------
-  const BORD_FELTER = [{ k: "navn", l: "Bordnavn", req: true }, { k: "pladser", l: "Pladser", t: "number", def: 8 },
-    { k: "form", l: "Form", t: "select", o: ["Rund", "Langbord", "Brudebord"] }];
-  MODULER.borde = { table: "bryllup_borde", ny: "Tilføj bord", felter: BORD_FELTER,
-    nyStandard: (rows) => ({ sortering: Math.max(0, ...rows.map((r) => r.sortering || 0)) + 1 }) };
+  // ---------- Bordplan (tegning af salen med flytbare borde) ----------
+  const BORD_FORMER = ["Rund", "Rektangulært", "Langbord", "Brudebord", "Dansegulv", "Scene", "Buffet", "Bar"];
+  const IKKE_BORD = ["Dansegulv", "Scene", "Buffet", "Bar"];
+  const BORD_STD = { // bredde, højde i meter, pladser
+    "Rund": [1.8, 1.8, 8], "Rektangulært": [1.8, 0.9, 6], "Langbord": [4, 1, 12], "Brudebord": [3.5, 0.9, 6],
+    "Dansegulv": [4, 4, 0], "Scene": [3, 2, 0], "Buffet": [3, 0.8, 0], "Bar": [2, 0.7, 0]
+  };
+  const BORD_FARVER = ["#f4dfe3", "#f8e8c8", "#dfeadf", "#dde6f3", "#e9dff3", "#ffffff"];
+  const BORD_GEM = ["navn", "pladser", "form", "sortering", "x", "y", "bredde", "hoejde", "rotation", "farve"];
+  MODULER.borde = { table: "bryllup_borde", ny: "Tilføj bord", felter: [{ k: "navn", l: "Bordnavn", req: true }] };
+  const bp = { valgt: null, rum: { bredde: 14, laengde: 9 }, zoom: Number(localStorage.getItem("bryllup.bpzoom")) || 1 };
+  const SKALA = 44; // pixel pr. meter ved zoom 1
+  const rund1 = (v) => Math.round(v * 10) / 10;
 
   async function bordplan() {
     const sek = $("#view-bordplan");
     try {
       [data.gaester, data.borde] = await Promise.all([db.list("bryllup_gaester"), db.list("bryllup_borde")]);
+      const r = await B.info.get("bordplan");
+      if (r && r.bredde && r.laengde) bp.rum = { bredde: Number(r.bredde), laengde: Number(r.laengde) };
     } catch (e) { sek.innerHTML = `<p class="error">Kunne ikke hente: ${esc(e.message)}</p>`; return; }
+    // Borde uden position (fra den gamle liste) får en plads i salen
+    let x = 1, y = 1, rk = 0;
+    const ny = [];
+    for (const b of data.borde) {
+      if (b.x != null && b.y != null && b.bredde) continue;
+      const [w, h, p] = BORD_STD[b.form] || BORD_STD.Rund;
+      b.bredde = b.bredde || w; b.hoejde = b.hoejde || h; b.rotation = b.rotation || 0;
+      if (x + b.bredde > bp.rum.bredde - 0.5) { x = 1; y += rk + 1.2; rk = 0; }
+      b.x = x; b.y = y; x += b.bredde + 1.2; rk = Math.max(rk, b.hoejde);
+      ny.push(b);
+    }
+    for (const b of ny) { try { await db.save("bryllup_borde", b, BORD_GEM); } catch (e) { /* kolonner mangler */ } }
     tegnBordplan();
+  }
+
+  const erBord = (b) => !IKKE_BORD.includes(b.form);
+  // Stolepladser i meter, relativt til bordets midte (før rotation)
+  function stole(b) {
+    const n = erBord(b) ? Math.max(0, Number(b.pladser) || 0) : 0, w = Number(b.bredde), h = Number(b.hoejde), s = [];
+    if (b.form === "Rund") {
+      const r = Math.max(w, h) / 2 + 0.22;
+      for (let i = 0; i < n; i++) { const a = (i / n) * 2 * Math.PI - Math.PI / 2; s.push([Math.cos(a) * r, Math.sin(a) * r]); }
+    } else {
+      const bund = b.form === "Brudebord" ? n : Math.floor(n / 2), top = b.form === "Brudebord" ? 0 : n - bund;
+      const rk = (k, y) => { for (let i = 0; i < k; i++) s.push([-w / 2 + (w * (i + 0.5)) / k, y]); };
+      rk(top, -h / 2 - 0.22); rk(bund, h / 2 + 0.22);
+    }
+    return s;
   }
 
   function tegnBordplan() {
     const sek = $("#view-bordplan");
+    const S = SKALA * bp.zoom;
     const gaester = (data.gaester || []).filter((g) => !["Kommer ikke", "Ikke inviteret"].includes(g.status)).sort((a, b) => a.navn.localeCompare(b.navn, "da"));
     const borde = (data.borde || []).slice().sort((a, b) => (a.sortering ?? 99) - (b.sortering ?? 99));
-    const bordIds = new Set(borde.map((b) => String(b.id)));
+    const bordeKunBord = borde.filter(erBord);
+    const bordIds = new Set(bordeKunBord.map((b) => String(b.id)));
     const ved = (id) => gaester.filter((g) => String(g.bord) === String(id));
     const uplac = gaester.filter((g) => !bordIds.has(String(g.bord)));
     const placeret = sum(gaester.filter((g) => bordIds.has(String(g.bord))), personer);
-    const pladser = sum(borde, (b) => b.pladser);
-    const valg = (g) => `<select class="bp-sel" data-g="${esc(g.id)}"><option value="">Uden bord</option>${borde.map((b) => `<option value="${esc(b.id)}" ${String(g.bord) === String(b.id) ? "selected" : ""}>${esc(b.navn)}</option>`).join("")}</select>`;
+    const pladser = sum(bordeKunBord, (b) => b.pladser);
+    const valgt = borde.find((b) => String(b.id) === String(bp.valgt)) || null;
+    const valg = (g) => `<select class="bp-sel" data-g="${esc(g.id)}"><option value="">Uden bord</option>${bordeKunBord.map((b) => `<option value="${esc(b.id)}" ${String(g.bord) === String(b.id) ? "selected" : ""}>${esc(b.navn)}</option>`).join("")}</select>`;
     const chip = (g) => `<div class="chip" draggable="true" data-g="${esc(g.id)}" title="${esc(g.allergier ? "Allergier: " + g.allergier : "")}">
       <span><b>${esc(g.navn)}</b> <small class="muted">${personer(g)} pers.${g.allergier ? " · ⚠" : ""}</small></span>${valg(g)}</div>`;
+    const obj = (b) => {
+      const p = erBord(b) ? sum(ved(b.id), personer) : 0, fuld = p > (Number(b.pladser) || 0);
+      const st = stole(b);
+      return `<div class="bp-obj ${b.form === "Rund" ? "rund" : ""} ${erBord(b) ? "bp-drop" : "ikke"} ${fuld ? "fuld" : ""} ${String(b.id) === String(bp.valgt) ? "valgt" : ""}"
+        data-b="${esc(b.id)}" data-bord="${erBord(b) ? esc(b.id) : ""}"
+        style="left:${b.x * S}px;top:${b.y * S}px;width:${b.bredde * S}px;height:${b.hoejde * S}px;transform:rotate(${b.rotation || 0}deg);background:${esc(b.farve || "#f4dfe3")}">
+        ${st.map(([sx, sy], i) => `<i class="stol ${i < p ? "optaget" : ""} ${fuld ? "fuld" : ""}" style="left:${(b.bredde / 2 + sx) * S}px;top:${(b.hoejde / 2 + sy) * S}px"></i>`).join("")}
+        <span class="bp-lbl"><b>${esc(b.navn)}</b>${erBord(b) ? `<small class="${fuld ? "over" : ""}">${p}/${b.pladser}</small>` : ""}</span>
+      </div>`;
+    };
+    const num = (k, l, v, st = 0.1, min = 0.3) => `<label>${l}<input type="number" data-f="${k}" value="${v ?? ""}" step="${st}" min="${min}"></label>`;
+    const insp = !valgt ? `<h3>Vælg et bord</h3><p class="hint">Klik på et bord i salen for at ændre størrelse, form, pladser og farve. Træk bordet for at flytte det.</p>` : `
+      <h3>${esc(valgt.navn)}</h3>
+      <label>Navn<input data-f="navn" value="${esc(valgt.navn)}"></label>
+      <label>Form<select data-f="form">${BORD_FORMER.map((f) => `<option ${f === valgt.form ? "selected" : ""}>${f}</option>`).join("")}</select></label>
+      ${erBord(valgt) ? num("pladser", "Pladser", valgt.pladser, 1, 0) : ""}
+      <div class="bp-2">${num("bredde", valgt.form === "Rund" ? "Diameter (m)" : "Længde (m)", valgt.bredde)}${valgt.form === "Rund" ? "" : num("hoejde", "Bredde (m)", valgt.hoejde)}</div>
+      <label>Drejning (°)<input type="number" data-f="rotation" value="${Math.round(valgt.rotation || 0)}" step="15"></label>
+      <div class="bp-rot"><button data-rot="-15">⟲ 15°</button><button data-rot="15">⟳ 15°</button><button data-rot="90">90°</button></div>
+      <div class="bp-farver">${BORD_FARVER.map((c) => `<button class="farve ${c === (valgt.farve || BORD_FARVER[0]) ? "on" : ""}" data-farve="${c}" style="background:${c}" title="Farve"></button>`).join("")}</div>
+      ${erBord(valgt) ? `<h4>Gæster (${sum(ved(valgt.id), personer)}/${valgt.pladser})</h4>${ved(valgt.id).map(chip).join("") || '<p class="hint">Træk gæster herhen.</p>'}` : ""}
+      <div class="bp-akt"><button class="bp-dup">Kopiér</button><button class="bp-slet danger">Slet</button></div>`;
     sek.innerHTML = `
-      <div class="toolbar"><h2>Bordplan</h2><span class="spacer"></span><button class="primary bp-add">+ Tilføj bord</button></div>
+      <div class="toolbar"><h2>Bordplan</h2><span class="spacer"></span>
+        <label class="bp-zoom">Zoom <input type="range" id="bp-zoom" min="0.4" max="2" step="0.1" value="${bp.zoom}"></label>
+        <button class="bp-rum">Salens størrelse: ${bp.rum.bredde} × ${bp.rum.laengde} m</button></div>
+      <div class="bp-paletter"><span class="muted">Tilføj:</span> ${BORD_FORMER.map((f) => `<button class="bp-add" data-form="${f}">+ ${f}</button>`).join("")}</div>
       <div class="stats">
         <div class="stat"><b>${placeret} / ${sum(gaester, personer)}</b><span>personer placeret</span></div>
-        <div class="stat"><b>${borde.length}</b><span>borde</span></div>
+        <div class="stat"><b>${bordeKunBord.length}</b><span>borde</span></div>
         <div class="stat"><b class="${pladser < sum(gaester, personer) ? "over" : "under"}">${pladser}</b><span>pladser i alt</span></div>
-        <div class="stat wide"><span class="muted">Træk gæster mellem borde, eller vælg bord i listen. Klik på et bords navn for at rette det. Gæster med "Kommer ikke" vises ikke.</span></div>
+        <div class="stat wide"><span class="muted">Træk borde rundt i salen. Træk gæster fra listen ind på et bord. Gæster med "Kommer ikke" vises ikke.</span></div>
       </div>
-      <div class="bp">
+      <div class="bp bp3">
         <div class="bp-col card bp-drop" data-bord="">
           <h3>Uden bord <span class="muted">(${sum(uplac, personer)})</span></h3>
           ${uplac.map(chip).join("") || '<p class="hint">Alle er placeret.</p>'}
         </div>
-        <div class="bp-borde">
-          ${borde.map((b) => { const p = sum(ved(b.id), personer);
-            return `<div class="card bp-drop bord ${p > b.pladser ? "fuld" : ""}" data-bord="${esc(b.id)}">
-              <h3><button class="link bp-edit" data-b="${esc(b.id)}">${esc(b.navn)}</button>
-                <span class="${p > b.pladser ? "over" : "muted"}">${p}/${b.pladser}</span></h3>
-              <small class="muted">${esc(b.form)}</small>
-              ${ved(b.id).map(chip).join("")}
-            </div>`; }).join("") || '<p class="hint">Ingen borde endnu. Tryk "+ Tilføj bord".</p>'}
-        </div>
+        <div class="bp-sal-wrap"><div class="bp-sal" style="width:${bp.rum.bredde * S}px;height:${bp.rum.laengde * S}px;background-size:${S}px ${S}px">
+          ${borde.map(obj).join("") || '<p class="hint" style="padding:20px">Ingen borde endnu. Brug knapperne ovenfor.</p>'}</div></div>
+        <div class="bp-insp card">${insp}</div>
       </div>`;
+    bindBordplan(S);
+  }
+
+  function bindBordplan(S) {
+    const sek = $("#view-bordplan");
+    const find = (id) => data.borde.find((x) => String(x.id) === String(id));
+    const gem = async (b) => { try { await db.save("bryllup_borde", b, BORD_GEM); } catch (err) { alert("Kunne ikke gemme: " + err.message); bordplan(); } };
     const flyt = async (gid, bord) => {
       const g = data.gaester.find((x) => String(x.id) === String(gid));
       if (!g || String(g.bord || "") === String(bord)) return;
@@ -508,9 +574,80 @@
       d.ondragleave = () => d.classList.remove("over-drop");
       d.ondrop = (e) => { e.preventDefault(); d.classList.remove("over-drop"); flyt(e.dataTransfer.getData("text/plain"), d.dataset.bord); };
     });
-    $(".bp-add", sek).onclick = () => aabn("borde", null);
-    sek.querySelectorAll(".bp-edit").forEach((b) => (b.onclick = () => aabn("borde", data.borde.find((x) => String(x.id) === b.dataset.b))));
+    // Zoom og salens størrelse
+    $("#bp-zoom", sek).oninput = (e) => { bp.zoom = Number(e.target.value); localStorage.setItem("bryllup.bpzoom", bp.zoom); tegnBordplan(); };
+    $(".bp-rum", sek).onclick = async () => {
+      const b = parseFloat(prompt("Salens bredde i meter:", bp.rum.bredde)), l = parseFloat(prompt("Salens længde i meter:", bp.rum.laengde));
+      if (!(b >= 4 && l >= 4)) return;
+      bp.rum = { bredde: b, laengde: l };
+      tegnBordplan();
+      try { await B.info.set("bordplan", bp.rum); } catch (err) { alert("Kunne ikke gemme: " + err.message); }
+    };
+    // Tilføj bord/element
+    sek.querySelectorAll(".bp-add").forEach((k) => (k.onclick = async () => {
+      const f = k.dataset.form, [w, h, p] = BORD_STD[f];
+      const antal = data.borde.filter((b) => b.form === f).length + 1;
+      const b = { navn: (erBord({ form: f }) ? "Bord " : f + " ") + (erBord({ form: f }) ? data.borde.filter(erBord).length + 1 : antal), form: f, pladser: p, bredde: w, hoejde: h, rotation: 0,
+        x: rund1(Math.max(0.5, (bp.rum.bredde - w) / 2 + (data.borde.length % 6) * 0.7)), y: rund1(Math.max(0.5, (bp.rum.laengde - h) / 2 + (data.borde.length % 6) * 0.7)), farve: BORD_FARVER[0],
+        sortering: Math.max(0, ...data.borde.map((r) => r.sortering || 0)) + 1 };
+      try { await db.save("bryllup_borde", b, BORD_GEM); await bordplanHentBorde(); bp.valgt = (data.borde.find((r) => r.navn === b.navn && r.x === b.x && r.y === b.y) || {}).id; tegnBordplan(); }
+      catch (err) { alert("Kunne ikke gemme: " + err.message); }
+    }));
+    // Træk borde rundt (mus og touch)
+    sek.querySelectorAll(".bp-obj").forEach((el) => {
+      el.onpointerdown = (e) => {
+        if (e.button > 0) return;
+        const b = find(el.dataset.b); if (!b) return;
+        const valgtFoer = String(bp.valgt) === String(b.id);
+        bp.valgt = b.id;
+        sek.querySelectorAll(".bp-obj.valgt").forEach((x) => x.classList.remove("valgt"));
+        el.classList.add("valgt");
+        const sx = e.clientX, sy = e.clientY, x0 = Number(b.x), y0 = Number(b.y);
+        let flyttet = false;
+        el.setPointerCapture(e.pointerId);
+        el.onpointermove = (m) => {
+          const dx = m.clientX - sx, dy = m.clientY - sy;
+          if (!flyttet && Math.hypot(dx, dy) < 4) return;
+          flyttet = true;
+          b.x = Math.min(Math.max(0, rund1(x0 + dx / S)), Math.max(0, bp.rum.bredde - b.bredde));
+          b.y = Math.min(Math.max(0, rund1(y0 + dy / S)), Math.max(0, bp.rum.laengde - b.hoejde));
+          el.style.left = b.x * S + "px"; el.style.top = b.y * S + "px";
+        };
+        el.onpointerup = el.onpointercancel = () => {
+          el.onpointermove = el.onpointerup = el.onpointercancel = null;
+          if (flyttet) gem(b); else if (!valgtFoer) tegnBordplan();
+          else tegnBordplan();
+        };
+      };
+    });
+    $(".bp-sal", sek).onpointerdown = (e) => { if (e.target.classList.contains("bp-sal") && bp.valgt) { bp.valgt = null; tegnBordplan(); } };
+    // Indstillinger for valgt bord
+    const v = find(bp.valgt);
+    if (!v) return;
+    const ret = (fn) => { fn(); tegnBordplan(); gem(v); };
+    sek.querySelectorAll(".bp-insp [data-f]").forEach((i) => (i.onchange = () => ret(() => {
+      const k = i.dataset.f;
+      if (["navn", "form"].includes(k)) v[k] = i.value.trim() || v[k];
+      else v[k] = Math.max(k === "pladser" || k === "rotation" ? -360 : 0.3, Number(i.value) || 0);
+      if (k === "form") { const [w, h, p] = BORD_STD[v.form]; v.bredde = w; v.hoejde = h; if (!erBord(v)) v.pladser = 0; else if (!v.pladser) v.pladser = p; }
+      if (v.form === "Rund") v.hoejde = v.bredde;
+      v.x = Math.min(v.x, Math.max(0, bp.rum.bredde - v.bredde)); v.y = Math.min(v.y, Math.max(0, bp.rum.laengde - v.hoejde));
+    })));
+    sek.querySelectorAll("[data-rot]").forEach((k) => (k.onclick = () => ret(() => { v.rotation = (((Number(v.rotation) || 0) + Number(k.dataset.rot)) % 360 + 360) % 360; })));
+    sek.querySelectorAll("[data-farve]").forEach((k) => (k.onclick = () => ret(() => { v.farve = k.dataset.farve; })));
+    $(".bp-dup", sek).onclick = async () => {
+      const kopi = { ...v, id: undefined, navn: v.navn + " (kopi)", x: Math.min(v.x + 0.6, Math.max(0, bp.rum.bredde - v.bredde)), y: Math.min(v.y + 0.6, Math.max(0, bp.rum.laengde - v.hoejde)), sortering: Math.max(0, ...data.borde.map((r) => r.sortering || 0)) + 1 };
+      try { await db.save("bryllup_borde", kopi, BORD_GEM); await bordplanHentBorde(); tegnBordplan(); } catch (err) { alert("Kunne ikke gemme: " + err.message); }
+    };
+    $(".bp-slet", sek).onclick = async () => {
+      if (!confirm(`Slet "${v.navn}"? Gæsterne ved bordet bliver uden bord.`)) return;
+      try {
+        for (const g of data.gaester.filter((g) => String(g.bord) === String(v.id))) { g.bord = null; await db.save("bryllup_gaester", g, ["bord"]); }
+        await db.remove("bryllup_borde", v.id); bp.valgt = null; await bordplanHentBorde(); tegnBordplan();
+      } catch (err) { alert("Kunne ikke slette: " + err.message); }
+    };
   }
+  async function bordplanHentBorde() { data.borde = await db.list("bryllup_borde"); }
 
   // ---------- Gæsteside (redigering) ----------
   const GS_FELTER = [
