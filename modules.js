@@ -1,7 +1,7 @@
 // Fanerne Gæster, Budget, Tjekliste og Leverandører. Bygger på et fælles tabel-/formular-modul.
 (function () {
   const B = window.Bryllup;
-  const { esc, safeUrl, cfg } = B;
+  const { esc, safeUrl, cfg, toast } = B;
   const kr = (v) => (v === null || v === undefined || v === "" ? "–" : Calc.kr(Number(v)));
   const sum = (rows, f) => rows.reduce((a, r) => a + (Number(f(r)) || 0), 0);
   const $ = (s, el = document) => el.querySelector(s);
@@ -56,6 +56,19 @@
   const NAETTER = ["Fre", "Lør", "Fre+Lør"];
   const VAER_STATUS = ["Ikke booket", "Reserveret", "Booket", "Betalt"];
   const personer = (g) => (Number(g.voksne) || 0) + (Number(g.boern) || 0);
+
+  // Budgetposten for lokation/mad/drikke (bruges til at sammenligne med den rangerede lokation).
+  const lokPost = (rows) => (rows || []).find((r) => /lokation/i.test(r.post || ""));
+  // Fordeling af budgettet på kategorier som små søjler.
+  function kategorier(rows) {
+    const k = {};
+    rows.forEach((r) => { const n = r.kategori || "Andet"; k[n] = (k[n] || 0) + (Number(r.faktisk ?? r.budget) || 0); });
+    const liste = Object.entries(k).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    const max = liste.length ? liste[0][1] : 1;
+    if (!liste.length) return "";
+    return `<div class="card kat-fordeling"><h3>Fordeling på kategorier</h3>${liste.map(([n, v]) =>
+      `<div class="kat-row"><span>${esc(n)}</span><div class="bar"><span class="under" style="width:${(v / max) * 100}%"></span></div><b>${kr(v)}</b><small class="muted">${Math.round((v / cfg.budget) * 100)}%</small></div>`).join("")}</div>`;
+  }
 
   const MODULER = {
     gaester: {
@@ -155,7 +168,20 @@
           <div class="stat"><b class="${rest < 0 ? "over" : "under"}">${kr(Math.abs(rest))}</b><span>${rest < 0 ? "over loftet" : "tilbage"}</span></div>
           <div class="stat"><b>${kr(betalt)}</b><span>betalt</span></div>
           <div class="stat wide"><div class="bar"><span class="${k}" style="width:${pct}%"></span></div>
-            ${lok ? `<small class="muted">Rangeret #1: ${esc(lok.navn)} koster ${Calc.kr(lok.total)} ved ${lok.gaester} gæster.</small>` : ""}</div>`;
+            ${lok ? `<small class="muted">Rangeret #1: ${esc(lok.navn)} koster ${Calc.kr(lok.total)} ved ${lok.gaester} gæster.</small>` : ""}
+            ${lokPost(rows) && lok && lok.total !== null && Math.abs((lokPost(rows).faktisk ?? lokPost(rows).budget ?? 0) - lok.total) > 500
+              ? `<small class="${lok.total > (lokPost(rows).faktisk ?? lokPost(rows).budget ?? 0) ? "over" : "muted"}">Posten "${esc(lokPost(rows).post)}" står til ${kr(lokPost(rows).faktisk ?? lokPost(rows).budget)}, men #1 koster ${Calc.kr(lok.total)}.
+                <button class="link" data-act="lok" data-id="${esc(lokPost(rows).id)}" data-v="${Math.round(lok.total)}">Sæt posten til ${Calc.kr(lok.total)}</button></small>` : ""}</div>
+          ${kategorier(rows)}`;
+      },
+      handling: {
+        async lok(el) {
+          const r = (data.budget || []).find((x) => String(x.id) === el.dataset.id);
+          if (!r || !confirm(`Sæt budgettet for "${r.post}" til ${Calc.kr(Number(el.dataset.v))}?`)) return;
+          r.budget = Number(el.dataset.v);
+          try { await db.save("bryllup_budget", r, ["budget"]); toast("Budgetposten er opdateret"); hent("budget"); }
+          catch (err) { toast("Kunne ikke gemme: " + err.message, true); }
+        }
       }
     },
 
@@ -316,6 +342,7 @@
           <label>Søg <input class="m-q" type="search"></label>
           ${m.filtre.map(([k, l, o]) => `<label>${l}<select data-f="${k}"><option value="">Alle</option>
             ${o.map((x) => (Array.isArray(x) ? `<option value="${x[0]}">${x[1]}</option>` : `<option>${esc(x)}</option>`)).join("")}</select></label>`).join("")}
+          <button class="m-csv" title="Hent listen som regneark (CSV)">Eksportér</button>
           ${m.ny ? `<button class="primary m-add">+ ${m.ny}</button>` : ""}
         </div>
         <div class="stats m-sum"></div>
@@ -323,6 +350,7 @@
       $(".m-q", sek).oninput = (e) => { st.q = e.target.value.toLowerCase(); render(navn); };
       sek.querySelectorAll("select[data-f]").forEach((s) => (s.onchange = () => { st.f[s.dataset.f] = s.value; render(navn); }));
       if (m.ny) $(".m-add", sek).onclick = () => aabn(navn, null);
+      $(".m-csv", sek).onclick = () => csv(m.titel, m.felter, st.rows || []);
       $(".m-sum", sek).onclick = (e) => { const a = e.target.closest("[data-act]"); if (a) m.handling[a.dataset.act](a); };
     }
     const alle = (data[navn] || []).filter(m.vis || (() => true));
@@ -330,6 +358,7 @@
       (!st.q || Object.values(r).some((v) => typeof v === "string" && v.toLowerCase().includes(st.q))) &&
       Object.entries(st.f).every(([k, v]) => !v || String(r[k] ?? false) === v)
     ).sort(m.sorter);
+    st.rows = rows;
     $(".m-count", sek).textContent = `(${rows.length})`;
     $(".m-sum", sek).innerHTML = m.opsummering(alle);
 
@@ -352,9 +381,21 @@
       el.querySelectorAll("input[type=checkbox]").forEach((cb) => (cb.onchange = async () => {
         r[cb.dataset.k] = cb.checked;
         render(navn);
-        try { await db.save(m.table, r, m.felter.map((f) => f.k)); } catch (err) { alert("Kunne ikke gemme: " + err.message); hent(navn); }
+        try { await db.save(m.table, r, m.felter.map((f) => f.k)); } catch (err) { toast("Kunne ikke gemme: " + err.message, true); hent(navn); }
       }));
     });
+  }
+  // Henter de viste rækker som CSV (semikolon og BOM, så Excel åbner æ, ø og å rigtigt).
+  function csv(titel, felter, rows) {
+    const celle = (v) => { v = v === null || v === undefined ? "" : typeof v === "boolean" ? (v ? "Ja" : "Nej") : String(v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    const tekst = [felter.map((f) => celle(f.l)).join(";"), ...rows.map((r) => felter.map((f) => celle(r[f.k])).join(";"))].join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff" + tekst], { type: "text/csv;charset=utf-8" }));
+    a.download = "bryllup-" + titel.toLowerCase().replace(/[^a-zæøå0-9]+/g, "-") + ".csv";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href); }, 1000);
+    toast(rows.length + " rækker hentet");
   }
   const idx = (arr, v) => { const i = (arr || []).indexOf(v); return i < 0 ? 999 : i; };
 
@@ -393,15 +434,15 @@
       else row[f.k] = el.value.trim();
     }
     const felter = [...m.felter.map((f) => f.k), ...(m.nyStandard ? Object.keys(m.nyStandard([])) : [])];
-    try { await db.save(m.table, row, felter); dlg.close(); hent(navn); }
-    catch (err) { alert("Kunne ikke gemme: " + err.message); }
+    try { await db.save(m.table, row, felter); dlg.close(); toast("Gemt"); hent(navn); }
+    catch (err) { toast("Kunne ikke gemme: " + err.message, true); }
   });
   $("#m-cancel").onclick = () => dlg.close();
   $("#m-delete").onclick = async () => {
     const { navn, r } = aktiv, m = MODULER[navn];
     if (!confirm("Slet denne række?")) return;
-    try { await db.remove(m.table, r.id); dlg.close(); hent(navn); }
-    catch (err) { alert("Kunne ikke slette: " + err.message); }
+    try { await db.remove(m.table, r.id); dlg.close(); toast("Slettet"); hent(navn); }
+    catch (err) { toast("Kunne ikke slette: " + err.message, true); }
   };
 
   // ---------- Bordplan (tegning af salen med flytbare borde) ----------
@@ -635,8 +676,8 @@
       e.preventDefault();
       const f = e.target.elements, ny = { synlig: f.synlig.checked };
       GS_FELTER.forEach(([k]) => (ny[k] = f[k].value.trim()));
-      try { await B.info.set("gaesteside", ny); $(".gs-status", sek).textContent = "Gemt"; }
-      catch (err) { alert("Kunne ikke gemme: " + err.message); }
+      try { await B.info.set("gaesteside", ny); $(".gs-status", sek).textContent = "Gemt"; toast("Gæsteside gemt"); }
+      catch (err) { toast("Kunne ikke gemme: " + err.message, true); }
     };
   }
 
@@ -714,7 +755,7 @@
       el.onclick = (e) => { if (!e.target.closest("input")) aabn("tjekliste", r); };
       $("input", el).onchange = async (e) => {
         r.faerdig = e.target.checked; tegnTjek();
-        try { await db.save("bryllup_tjekliste", r, ["faerdig"]); } catch (err) { alert("Kunne ikke gemme: " + err.message); tjekliste(); }
+        try { await db.save("bryllup_tjekliste", r, ["faerdig"]); } catch (err) { toast("Kunne ikke gemme: " + err.message, true); tjekliste(); }
       };
     });
   }
@@ -753,8 +794,40 @@
           ${lok ? `<div class="ob-big" style="font-size:1.5rem">${esc(lok.navn)}</div><p>${Calc.kr(lok.total)} i ${B.indst.bryllupsaar}-priser ved ${lok.gaester} gæster</p>` : "<p>Ingen lokationer endnu</p>"}</div>
         <div class="card ob-card" data-go="oenskeliste"><h3>Ønskeliste <small>${ol.length} ønsker</small></h3>
           <div class="ob-big">${resv} / ${oensk}</div><p>reserveret af gæsterne</p></div>
+      </div>
+      <div class="ob-grid ob-grid2">
+        ${(() => {
+          const sv = (s) => sum(g.filter((r) => r.status === s), personer);
+          const dele = [["Kommer", sv("Kommer"), "under"], ["Afventer", sv("Inviteret") + sv("Måske"), "taet"], ["Kommer ikke", sv("Kommer ikke"), "over"], ["Ikke inviteret", sv("Ikke inviteret"), "ukendt"]];
+          const tot = dele.reduce((a, d) => a + d[1], 0);
+          return `<div class="card ob-card" data-go="gaester"><h3>Svar fra gæster <small>${tot} personer</small></h3>
+            ${tot ? `<div class="stack">${dele.map(([n, v, k]) => `<span class="${k}" style="flex:${v}" title="${n}: ${v}"></span>`).join("")}</div>
+            <div class="legend">${dele.map(([n, v, k]) => `<span><i class="${k}"></i>${n} <b>${v}</b></span>`).join("")}</div>` : "<p>Ingen gæster på listen endnu</p>"}</div>`;
+        })()}
+        ${(() => {
+          const kat = {};
+          bu.forEach((r) => { const n = r.kategori || "Andet"; kat[n] = (kat[n] || 0) + (Number(r.faktisk ?? r.budget) || 0); });
+          const top = Object.entries(kat).filter(([, v]) => v > 0).sort((a, c) => c[1] - a[1]).slice(0, 5);
+          const mx = top.length ? top[0][1] : 1;
+          const lp = lokPost(bu), lpv = lp ? Number(lp.faktisk ?? lp.budget) || 0 : 0;
+          const advar = lok && lok.total !== null && lp && lok.total > lpv + 500
+            ? `<p class="${forventet - lpv + lok.total > cfg.budget ? "over" : "taet"}">Med ${esc(lok.navn)} (${Calc.kr(lok.total)}) lander I på ${kr(forventet - lpv + lok.total)} i alt, mod loftet på ${kr(cfg.budget)}.</p>` : "";
+          return `<div class="card ob-card" data-go="budget"><h3>Hvor går pengene hen <small>største poster</small></h3>
+            ${top.map(([n, v]) => `<div class="kat-row"><span>${esc(n)}</span><div class="bar"><span class="under" style="width:${(v / mx) * 100}%"></span></div><b>${kr(v)}</b></div>`).join("") || "<p>Ingen budgetposter endnu</p>"}${advar}</div>`;
+        })()}
+        ${(() => {
+          const mangler = [];
+          if (!b) mangler.push(["Sæt bryllupsdatoen i sidebaren", null]);
+          if (!g.length) mangler.push(["Tilføj de første gæster", "gaester"]);
+          if (!lok) mangler.push(["Tilføj en lokation", "lokationer"]);
+          if (!bu.some((r) => r.betalt)) mangler.push(["Ingen betalinger registreret i budgettet endnu", "budget"]);
+          if (!(gs && gs.synlig)) mangler.push(["Gæstesiden er ikke offentliggjort", "gaesteside"]);
+          const hoej = tj.filter((r) => !r.faerdig && r.prioritet === "Høj").slice(0, 3);
+          hoej.forEach((r) => mangler.push([r.titel, "tjekliste"]));
+          return `<div class="card ob-card"><h3>Næste skridt</h3>${mangler.map(([t, go]) => `<p class="skridt" ${go ? `data-go="${go}"` : ""}>${esc(t)}</p>`).join("") || "<p>Alt er på plads lige nu 🎉</p>"}</div>`;
+        })()}
       </div>`;
-    sek.querySelectorAll("[data-go]").forEach((c) => (c.onclick = () => document.querySelector(`.tabs button[data-view=${c.dataset.go}]`).click()));
+    sek.querySelectorAll("[data-go]").forEach((c) => (c.onclick = (e) => { e.stopPropagation(); document.querySelector(`.tabs button[data-view=${c.dataset.go}]`).click(); }));
   }
 
   // ---------- Ønskeliste ----------
