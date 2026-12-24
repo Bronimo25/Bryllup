@@ -481,3 +481,53 @@ input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 9
 input[type=range]::-moz-range-track { height: 6px; border-radius: 99px; background: rgba(181, 131, 122, .3); }
 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -6px; border-radius: 50%; background: #fff; border: 2px solid var(--accent); box-shadow: 0 2px 6px rgba(120, 80, 70, .3); }
 input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2px solid var(--accent); box-shadow: 0 2px 6px rgba(120, 80, 70, .3); }
+
+/* ---------- Beskeder, fordelinger, print ---------- */
+#toasts { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 100; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
+.toast { background: #5b3f3b; color: #fff; padding: 10px 20px; border-radius: 999px; box-shadow: 0 8px 24px rgba(91, 63, 59, .25); font-size: .92rem; animation: toast-ind .25s ease both; max-width: 90vw; }
+.toast.fejl { background: var(--over); }
+.toast.ud { opacity: 0; transform: translateY(8px); transition: opacity .3s, transform .3s; }
+@keyframes toast-ind { from { opacity: 0; transform: translateY(10px); } }
+
+.kat-row { display: grid; grid-template-columns: minmax(90px, 1.1fr) 2fr auto auto; gap: 10px; align-items: center; font-size: .9rem; padding: 3px 0; }
+.kat-row .bar { margin: 0; }
+.kat-row b { font-weight: 600; text-align: right; min-width: 74px; }
+.kat-row small { min-width: 32px; text-align: right; }
+.card.kat-fordeling { flex-basis: 100%; margin-bottom: 0; }
+.kat-fordeling h3 { margin: 0 0 8px; font-family: var(--serif); font-size: 1.2rem; }
+.ob-grid2 { margin-top: 16px; }
+.ob-grid2 .ob-card { cursor: default; }
+.ob-grid2 .ob-card[data-go] { cursor: pointer; }
+.ob-card p.over { color: var(--over); } .ob-card p.taet { color: var(--taet); }
+.skridt { cursor: default; padding: 6px 0 6px 18px; position: relative; border-bottom: 1px solid var(--line); margin: 0 !important; color: var(--ink) !important; }
+.skridt::before { content: ""; position: absolute; left: 0; top: 13px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); opacity: .55; }
+.skridt[data-go] { cursor: pointer; }
+.skridt[data-go]:hover { color: var(--accent-dark) !important; }
+.stack { display: flex; height: 14px; border-radius: 99px; overflow: hidden; background: var(--line); gap: 2px; margin: 4px 0 12px; }
+.stack span { display: block; min-width: 0; }
+.stack .under, .legend i.under { background: var(--under); } .stack .taet, .legend i.taet { background: #dcb877; }
+.stack .over, .legend i.over { background: #d68b80; } .stack .ukendt, .legend i.ukendt { background: #cdbfba; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .85rem; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+.legend b { color: var(--ink); }
+.m-sum .kat-fordeling { box-shadow: var(--shadow); }
+.m-sum small.over { color: var(--over); }
+.m-sum .stat.wide small { display: block; }
+
+/* Lokationstabellen: navnet bliver stående, når der rulles sidelæns */
+@media (min-width: 801px) {
+  #loktable th:nth-child(4), #loktable td:nth-child(4) { position: sticky; left: 0; background: var(--card); z-index: 1; box-shadow: 1px 0 0 var(--line); }
+  #loktable thead th:nth-child(4) { z-index: 2; }
+}
+
+/* Udskrift: kun indholdet, uden menu og knapper */
+@media print {
+  .sidebar, .toolbar button, .toolbar label, .toolbar .tj-filter, .toolbar .tj-ans, #toasts, .tj-add { display: none !important; }
+  .shell { display: block; }
+  body { background: #fff; }
+  .card, .stat, .table-wrap { box-shadow: none !important; border: 1px solid #ddd !important; break-inside: avoid; }
+  .table-wrap { overflow: visible; }
+  main { padding: 0 !important; }
+  .toolbar h2 { font-size: 1.6rem; }
+  a { color: inherit; }
+}

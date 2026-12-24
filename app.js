@@ -8,6 +8,16 @@
   const BOOL = ["fredag", "soendag"];
 
   const $ = (s) => document.querySelector(s);
+  // Små beskeder nederst på skærmen i stedet for browserens alert-dialoger.
+  function toast(tekst, fejl) {
+    let box = document.getElementById("toasts");
+    if (!box) { box = document.createElement("div"); box.id = "toasts"; box.setAttribute("role", "status"); box.setAttribute("aria-live", "polite"); document.body.appendChild(box); }
+    const t = document.createElement("div");
+    t.className = "toast" + (fejl ? " fejl" : "");
+    t.textContent = tekst;
+    box.appendChild(t);
+    setTimeout(() => { t.classList.add("ud"); setTimeout(() => t.remove(), 300); }, fejl ? 6000 : 2600);
+  }
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const safeUrl = (u) => /^https?:\/\//i.test(u || "") ? u : "";
   const imgUrl = (u) => /^(https?:\/\/|data:image\/)/i.test(u || "") ? u : "";
@@ -169,8 +179,10 @@
 
   function sorteret() {
     const s = $("#sort").value, f = $("#filter-status").value;
+    const q = ($("#loksoeg").value || "").trim().toLowerCase();
     return lokationer
       .filter((l) => !f || l.status === f)
+      .filter((l) => !q || [l.navn, l.omraade, l.noter, l.fordele, l.ulemper].some((v) => String(v || "").toLowerCase().includes(q)))
       .slice()
       .sort((a, b) => {
         if (s === "rangering") return (a.rangering ?? 9999) - (b.rangering ?? 9999);
@@ -247,7 +259,7 @@
       <th class="r">Pris/pers</th><th class="r">Tillæg<br>/pers</th><th class="r">Leje</th><th class="r">Faste<br>tillæg</th>
       <th class="r" title="Total i prisåret">Total ${gaester}<br>(prisår)</th><th class="r">Total ${gaester}<br>i ${indst.bryllupsaar}</th><th>Af budget</th><th class="r">Værelser</th><th>Værelses-<br>pris</th>
       <th>Fre</th><th>Søn</th><th>Links</th></tr></thead>`;
-    const kanTraekke = $("#sort").value === "rangering" && !$("#filter-status").value;
+    const kanTraekke = $("#sort").value === "rangering" && !$("#filter-status").value && !$("#loksoeg").value;
     const body = rows.map((l) => {
       const t = T(l, gaester), k = budgetKlasse(t);
       const pct = t === null ? 0 : Math.min(100, (t / cfg.budget) * 100);
@@ -308,7 +320,7 @@
     orden.forEach((x, i) => (x.rangering = i + 1));
     render();
     try { await store.setRanks(orden.map((x) => x.id)); }
-    catch (err) { alert("Kunne ikke gemme rangering: " + err.message); reload(); }
+    catch (err) { toast("Kunne ikke gemme rangering: " + err.message, true); reload(); }
   }
   function flyt(id, d) {
     const o = rangOrden(), i = o.findIndex((x) => x.id === id), j = i + d;
@@ -357,14 +369,14 @@
     $("#img-status").textContent = `Uploader ${files.length}…`;
     for (const f of files) {
       try { redBilleder.push(await store.upload(f)); renderGalleri(); }
-      catch (err) { alert("Upload fejlede: " + err.message); }
+      catch (err) { toast("Upload fejlede: " + err.message, true); }
     }
     $("#img-status").textContent = "";
     e.target.value = "";
   };
   $("#img-add").onclick = () => {
     const u = $("#img-url").value.trim();
-    if (!safeUrl(u)) return alert("Indsæt et link der starter med https://");
+    if (!safeUrl(u)) return toast("Indsæt et link der starter med https://", true);
     redBilleder.push(u); $("#img-url").value = ""; renderGalleri();
   };
 
@@ -438,16 +450,17 @@
     try {
       await store.save(lok);
       dlg.close();
+      toast("Lokation gemt");
       await reload();
-    } catch (err) { alert("Kunne ikke gemme: " + err.message); }
+    } catch (err) { toast("Kunne ikke gemme: " + err.message, true); }
   });
 
   $("#cancel").onclick = () => dlg.close();
   $("#lb-close").onclick = () => lb().close();
   $("#delete").onclick = async () => {
     if (!redigerer || !confirm(`Slet ${redigerer.navn}?`)) return;
-    try { await store.remove(redigerer.id); dlg.close(); await reload(); }
-    catch (err) { alert("Kunne ikke slette: " + err.message); }
+    try { await store.remove(redigerer.id); dlg.close(); toast("Lokation slettet"); await reload(); }
+    catch (err) { toast("Kunne ikke slette: " + err.message, true); }
   };
   $("#add").onclick = () => openEditor(null);
 
@@ -467,18 +480,35 @@
     indst = { ...indst, bryllupsdato: dato, prisstigning: Number($("#prisstigning").value) || 0, bryllupsaar: Number($("#bryllupsaar").value) || 2030 };
     if (window.Bryllup.onView) window.Bryllup.onView(aktivVisning);
     render();
-    try { await info.set("indstillinger", indst); } catch (err) { alert("Kunne ikke gemme: " + err.message); }
+    try { await info.set("indstillinger", indst); } catch (err) { toast("Kunne ikke gemme: " + err.message, true); }
   }));
   $("#filter-status").onchange = render;
+  $("#loksoeg").oninput = render;
 
-  document.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => {
-    document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("active", x === b));
-    showView(b.dataset.view);
-  }));
+  // Fanen huskes i adressen (#budget), så opdatering og tilbage-knap virker.
+  const FANER = [...document.querySelectorAll(".tabs button")].map((b) => b.dataset.view);
+  function vaelgFane(v, fraHash) {
+    document.querySelectorAll(".tabs button").forEach((x) => {
+      x.classList.toggle("active", x.dataset.view === v);
+      if (x.dataset.view === v) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current");
+    });
+    showView(v);
+    if (!fraHash && location.hash !== "#" + v) history.pushState(null, "", "#" + v);
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => vaelgFane(b.dataset.view)));
+  window.addEventListener("popstate", () => {
+    const v = location.hash.slice(1);
+    if (document.body.classList.contains("ude")) return;
+    vaelgFane(FANER.includes(v) ? v : "overblik", true);
+  });
 
   let aktivVisning = "overblik";
+  const TITLER = { overblik: "Overblik", lokationer: "Lokationer", sammenlign: "Sammenlign", gaester: "Gæster", overnatning: "Overnatning",
+    bordplan: "Bordplan", budget: "Budget", tjekliste: "Tjekliste", program: "Tidsplan", leverandoerer: "Leverandører", oenskeliste: "Ønskeliste", gaesteside: "Gæsteside" };
   function showView(v) {
     aktivVisning = v;
+    document.title = (TITLER[v] ? TITLER[v] + " · " : "") + "Bryllup";
     document.querySelectorAll(".view").forEach((s) => (s.hidden = s.id !== "view-" + v));
     if (window.Bryllup.onView) window.Bryllup.onView(v);
   }
@@ -493,11 +523,13 @@
     showView("login");
   }
   async function start() {
-    if (!sb) { document.body.classList.remove("laster"); return reload(); }
+    if (!sb) { document.body.classList.remove("laster"); const v = location.hash.slice(1); if (FANER.includes(v)) vaelgFane(v, true); return reload(); }
     const { data } = await sb.auth.getSession();
     if (!data.session) return visLogin();
     document.body.classList.remove("laster", "ude");
     $("#logud").hidden = false;
+    const v = location.hash.slice(1);
+    if (FANER.includes(v)) vaelgFane(v, true);
     reload();
   }
   if (sb) {
@@ -509,7 +541,7 @@
   function efterLogin(medAdgangskode) {
     document.body.classList.remove("laster", "ude");
     $("#logud").hidden = false;
-    showView("overblik");
+    vaelgFane(FANER.includes(location.hash.slice(1)) ? location.hash.slice(1) : "overblik", true);
     reload();
     if (medAdgangskode && window.BronimoPasskey) BronimoPasskey.offer(sb);
   }
@@ -531,7 +563,7 @@
 
   // Fælles hjælpere til de øvrige faner (modules.js)
   window.Bryllup = {
-    sb, esc, safeUrl, cfg, info,
+    sb, esc, safeUrl, cfg, info, toast,
     get lokationer() { return lokationer; },
     get indst() { return indst; },
     get klar() { return !!reload.done || lokationer.length > 0; },

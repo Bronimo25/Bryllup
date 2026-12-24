@@ -10,6 +10,9 @@ Mobilvenlig webapp til bryllupsplanlægning, hostet på bryllup.bronimo.dk via G
 - **Karakterer:** 1-5 på seks kriterier pr. lokation plus fordele og ulemper, vist i sammenligningen.
 - **Overblik og tjekliste:** forside med nedtælling og status; tjeklisten har fremdriftsring, frister (beregnet ud fra bryllupsdatoen), faser og prioritet.
 - **Ønskeliste:** ønsker med billede, link og antal. Gæster reserverer på gæstesiden uden login; brudeparret ser kun antal.
+- **Overblik:** udover nedtælling og status vises gæsternes svar, de største budgetposter, en advarsel hvis lokationen sprænger loftet, og næste skridt.
+- **Budget:** fordeling på kategorier og en knap, der sætter lokationsposten til den rangerede lokations pris.
+- **Eksport og udskrift:** alle lister kan hentes som CSV (åbner i Excel), og siderne kan udskrives uden menu.
 - **Gæsteside:** `gaest.html` er offentlig uden login og viser teksten fra fanen Gæsteside og programpunkter markeret til gæster, når siden er offentliggjort.
 
 Data ligger i Supabase-projektet *budgetoverblik* i tabellen `bryllup_lokationer` (se `supabase/`). Login er det samme som i budgetoverblik. Står `config.js` tom, gemmes data kun lokalt i browseren.
