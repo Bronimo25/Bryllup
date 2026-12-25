@@ -71,6 +71,73 @@
     .res button:active { transform: scale(.97); }
     main > section { animation: up .5s both; } @keyframes up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
     @media (prefers-reduced-motion: reduce) { main > section { animation: none; } }
+
+    /* Intro og fancy gæsteside */
+    :root { --gold: #c9a96e; --rose: #e8c9c2; }
+    html { scroll-behavior: smooth; }
+    body.laast { overflow: hidden; }
+    body { background: radial-gradient(1200px 600px at 10% -10%, #f6e3df 0, transparent 60%), radial-gradient(900px 500px at 100% 30%, #f3e8d8 0, transparent 60%), var(--bg); }
+    #intro { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; text-align: center; padding: 20px;
+      background: radial-gradient(900px 600px at 50% 40%, #fbf1ee, #efdcd6 70%, #e6cbc4); transition: opacity 1s ease, visibility 1s; cursor: pointer; }
+    #intro.vaek { opacity: 0; visibility: hidden; }
+    #intro .petal, .petal-bg .petal { position: absolute; top: -40px; width: 16px; height: 12px; border-radius: 80% 0 80% 0; background: linear-gradient(135deg, #f0c4bd, #dba39a); opacity: .8; animation: fald linear infinite; pointer-events: none; }
+    @keyframes fald { to { transform: translate3d(var(--dx), 110vh, 0) rotate(var(--rot)); } }
+    .i-inner { position: relative; z-index: 1; }
+    .i-ringe { width: 150px; height: 110px; margin: 0 auto 18px; }
+    .i-ringe circle { fill: none; stroke: var(--gold); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 260; stroke-dashoffset: 260; animation: tegn 2s ease forwards; }
+    .i-ringe circle:nth-child(2) { animation-delay: .5s; stroke: #b5837a; }
+    .i-ringe .glimt { fill: var(--gold); opacity: 0; animation: glimt 1s 2s ease forwards; }
+    @keyframes tegn { to { stroke-dashoffset: 0; } }
+    @keyframes glimt { 0% { opacity: 0; transform: scale(0); } 60% { opacity: 1; transform: scale(1.4); } 100% { opacity: 1; transform: scale(1); } }
+    .i-lille { letter-spacing: .35em; text-transform: uppercase; font-size: .8rem; color: var(--muted); opacity: 0; animation: ind 1s .4s forwards; }
+    .i-navne { font-family: "Cormorant Garamond", Georgia, serif; font-size: clamp(2.6rem, 9vw, 5.5rem); font-weight: 500; color: var(--accent); line-height: 1.05; margin: 10px 0; opacity: 0; animation: ind 1.2s 1s forwards; }
+    .i-dato { font-family: "Cormorant Garamond", Georgia, serif; font-style: italic; font-size: 1.4rem; opacity: 0; animation: ind 1s 1.8s forwards; }
+    .i-knap { margin-top: 34px; padding: 14px 34px; border: 1px solid var(--accent); border-radius: 999px; background: rgba(255,255,255,.6); color: var(--accent); font: inherit; letter-spacing: .15em; text-transform: uppercase; font-size: .85rem; cursor: pointer; opacity: 0; animation: ind 1s 2.6s forwards, puls 2.4s 3.6s infinite; backdrop-filter: blur(4px); }
+    .i-knap:hover { background: var(--accent); color: #fff; }
+    @keyframes ind { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+    @keyframes puls { 50% { box-shadow: 0 0 0 10px rgba(181,131,122,.15); } }
+    /* hero */
+    header.hero { min-height: 92vh; display: grid; place-content: center; justify-items: center; padding: 60px 20px; }
+    header.hero .over { letter-spacing: .4em; text-transform: uppercase; font-size: .8rem; color: var(--muted); position: relative; }
+    header.hero h1 { font-size: clamp(3rem, 10vw, 6.5rem); line-height: 1; margin: 14px 0 8px; }
+    header.hero .navne { font-size: clamp(1.5rem, 4vw, 2.2rem); }
+    .orn { display: flex; align-items: center; justify-content: center; gap: 14px; color: var(--gold); margin: 18px 0; position: relative; }
+    .orn::before, .orn::after { content: ""; width: 90px; border-top: 1px solid var(--gold); opacity: .6; }
+    .ned { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); width: 26px; height: 42px; border: 1.5px solid var(--accent); border-radius: 14px; opacity: .6; }
+    .ned::after { content: ""; position: absolute; left: 50%; top: 8px; width: 4px; height: 8px; margin-left: -2px; border-radius: 2px; background: var(--accent); animation: rul 1.8s infinite; }
+    @keyframes rul { 0% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(14px); } }
+    .petal-bg { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+    /* nedtælling */
+    .nedtael { display: flex; justify-content: center; gap: 14px; margin-top: 8px; position: relative; flex-wrap: wrap; }
+    .nedtael div { min-width: 82px; padding: 14px 10px; background: rgba(255,255,255,.7); border-radius: 18px; box-shadow: 0 6px 24px rgba(120,80,70,.08); backdrop-filter: blur(6px); }
+    .nedtael b { display: block; font-family: "Cormorant Garamond", Georgia, serif; font-size: 2.2rem; font-weight: 500; color: var(--accent); line-height: 1; }
+    .nedtael span { font-size: .7rem; letter-spacing: .15em; text-transform: uppercase; color: var(--muted); }
+    /* sektioner */
+    main { max-width: 860px; }
+    .velkomst { text-align: center; font-family: "Cormorant Garamond", Georgia, serif; font-size: 1.55rem; line-height: 1.5; max-width: 640px; margin-left: auto; margin-right: auto; }
+    .velkomst p { margin: 0; }
+    .info div { text-align: center; background: rgba(255,255,255,.85); }
+    .info span { margin-bottom: 4px; color: var(--gold); }
+    .dag h3 { font-family: "Cormorant Garamond", Georgia, serif; font-size: 1.5rem; letter-spacing: .05em; text-transform: none; color: var(--accent); display: flex; align-items: center; gap: 12px; margin-top: 26px; }
+    .dag h3::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+    .tidslinje .punkt { position: relative; border: 0; padding: 12px 0 12px 26px; margin-left: 4px; border-left: 1px solid var(--rose); }
+    .tidslinje .punkt::before { content: ""; position: absolute; left: -6px; top: 20px; width: 11px; height: 11px; border-radius: 50%; background: #fff; border: 2px solid var(--gold); }
+    .tekst-kort { background: rgba(255,255,255,.85); border-radius: 20px; padding: 24px 28px; box-shadow: 0 6px 24px rgba(120,80,70,.08); }
+    .tekst-kort p { margin: 0; }
+    .afslut { text-align: center; padding: 60px 20px 40px; color: var(--muted); font-family: "Cormorant Garamond", Georgia, serif; font-size: 1.5rem; }
+    .afslut .orn { margin-bottom: 6px; }
+    /* afsløring ved scroll */
+    .skjul { opacity: 0; transform: translateY(22px); transition: opacity .9s ease, transform .9s ease; }
+    .skjul.set { opacity: 1; transform: none; }
+    main > section { animation: none; }
+    @media (prefers-reduced-motion: reduce) {
+      .petal, .ned::after, .i-knap { animation: none !important; }
+      .skjul { opacity: 1; transform: none; transition: none; }
+      .i-ringe circle { animation: none; stroke-dashoffset: 0; }
+      .i-lille, .i-navne, .i-dato, .i-knap { animation: none; opacity: 1; }
+      .i-ringe .glimt { animation: none; opacity: 1; }
+    }
+    @media (max-width: 560px) { .punkt { grid-template-columns: 90px 1fr; } .nedtael div { min-width: 68px; } }
   </style>
 </head>
 <body>
@@ -116,22 +183,61 @@
     const k = (t) => (!t ? "9" : t < "06" ? "2" + t : "1" + t);
     const dage = DAGE.map((d) => [d, program.filter((p) => p.dag === d).sort((a, b) => k(a.tid).localeCompare(k(b.tid)))]).filter(([, p]) => p.length);
     const kort = [["Hvornår", info.dato], ["Hvor", [info.sted, info.adresse].filter(Boolean).join(", ")], ["Dresscode", info.dresscode], ["Svar senest", info.svarfrist]].filter(([, v]) => v);
+    const petals = (n) => Array.from({ length: n }, () => `<i class="petal" style="left:${(Math.random() * 100).toFixed(1)}%;--dx:${Math.round(Math.random() * 200 - 100)}px;--rot:${Math.round(Math.random() * 720)}deg;animation-duration:${(9 + Math.random() * 9).toFixed(1)}s;animation-delay:-${(Math.random() * 14).toFixed(1)}s;width:${10 + Math.round(Math.random() * 10)}px;height:${8 + Math.round(Math.random() * 8)}px"></i>`).join("");
+    const parseDato = (t) => { const m = String(t || "").match(/(\d{4})-(\d{2})-(\d{2})|(\d{1,2})[.\/](\d{1,2})[.\/](\d{4})/); if (!m) return null; const d = m[1] ? new Date(+m[1], +m[2] - 1, +m[3], 14) : new Date(+m[6], +m[5] - 1, +m[4], 14); return isNaN(d) ? null : d; };
+    const mål = parseDato(info.dato);
+    const titel = info.titel || "Vi skal giftes";
+    const intro = !sessionStorage.getItem("bryllup.intro") && !matchMedia("(prefers-reduced-motion: reduce)").matches;
     side.innerHTML = `
-      <header>
-        <h1>${esc(info.titel || "Vi skal giftes")}</h1>
+      ${intro ? `<div id="intro" role="button" tabindex="0" aria-label="Åbn invitationen"><div class="petal-bg">${petals(18)}</div>
+        <div class="i-inner">
+          <svg class="i-ringe" viewBox="0 0 150 110" aria-hidden="true"><circle cx="58" cy="60" r="38"/><circle cx="92" cy="60" r="38"/><path class="glimt" d="M75 8l4 9 9 4-9 4-4 9-4-9-9-4 9-4z" style="transform-origin:75px 21px"/></svg>
+          <div class="i-lille">Du er inviteret</div>
+          <div class="i-navne">${esc(info.navne || titel)}</div>
+          ${info.dato ? `<div class="i-dato">${esc(info.dato)}</div>` : ""}
+          <button class="i-knap" type="button">Åbn invitationen</button>
+        </div></div>` : ""}
+      <header class="hero">
+        <div class="petal-bg">${petals(10)}</div>
+        <div class="over">Vi skal giftes</div>
+        <h1>${esc(titel)}</h1>
         ${info.navne ? `<div class="navne">${esc(info.navne)}</div>` : ""}
+        <div class="orn">◆</div>
         ${info.dato ? `<div class="dato">${esc(info.dato)}</div>` : ""}
+        ${mål && mål > new Date() ? `<div class="nedtael" id="nedtael" style="margin-top:28px"></div>` : ""}
+        <div class="ned" aria-hidden="true"></div>
       </header>
       <main>
-        ${info.velkomst ? `<section><p>${esc(info.velkomst)}</p></section>` : ""}
-        ${kort.length ? `<section class="info">${kort.map(([k, v]) => `<div><span>${k}</span>${esc(v)}</div>`).join("")}</section>` : ""}
-        ${dage.length ? `<section><h2>Program</h2>${dage.map(([d, ps]) => `<div class="dag"><h3>${d}</h3>${ps.map((p) =>
+        ${info.velkomst ? `<section class="skjul velkomst"><p>${esc(info.velkomst)}</p></section>` : ""}
+        ${kort.length ? `<section class="info skjul">${kort.map(([k, v]) => `<div><span>${k}</span>${esc(v)}</div>`).join("")}</section>` : ""}
+        ${dage.length ? `<section class="skjul tidslinje"><h2>Program</h2>${dage.map(([d, ps]) => `<div class="dag"><h3>${d}</h3>${ps.map((p) =>
           `<div class="punkt"><b>${esc(p.tid)}${p.slut ? "–" + esc(p.slut) : ""}</b><div>${esc(p.punkt)}${p.sted ? `<small>${esc(p.sted)}</small>` : ""}</div></div>`).join("")}</div>`).join("")}</section>` : ""}
-        ${info.overnatning ? `<section><h2>Overnatning</h2><p>${esc(info.overnatning)}</p></section>` : ""}
-        ${oensker.length || info.oenskeliste ? `<section id="oenskeliste"><h2>Ønskeliste</h2>${info.oenskeliste ? `<p>${link(info.oenskeliste)}</p>` : ""}
+        ${info.overnatning ? `<section class="skjul"><h2>Overnatning</h2><div class="tekst-kort"><p>${esc(info.overnatning)}</p></div></section>` : ""}
+        ${oensker.length || info.oenskeliste ? `<section class="skjul" id="oenskeliste"><h2>Ønskeliste</h2>${info.oenskeliste ? `<p>${link(info.oenskeliste)}</p>` : ""}
           ${oensker.length ? `<p class="hint">Reservér det, du vil give, så ingen køber det samme. Brudeparret kan ikke se, hvem der har reserveret hvad.</p><div class="ol"></div>` : ""}</section>` : ""}
-        ${info.kontakt ? `<section><h2>Kontakt</h2><p>${esc(info.kontakt)}</p></section>` : ""}
-      </main>`;
+        ${info.kontakt ? `<section class="skjul"><h2>Kontakt</h2><div class="tekst-kort"><p>${esc(info.kontakt)}</p></div></section>` : ""}
+      </main>
+      <footer class="afslut"><div class="orn">◆</div>Vi glæder os til at fejre dagen med jer${info.navne ? `<br><small style="font-size:1.1rem;color:var(--accent)">${esc(info.navne)}</small>` : ""}</footer>`;
+    // Intro
+    const introEl = document.getElementById("intro");
+    if (introEl) {
+      document.body.classList.add("laast");
+      const luk = () => { sessionStorage.setItem("bryllup.intro", "1"); introEl.classList.add("vaek"); document.body.classList.remove("laast"); setTimeout(() => introEl.remove(), 1100); };
+      introEl.addEventListener("click", luk);
+      introEl.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") luk(); });
+    }
+    // Nedtælling
+    const nt = document.getElementById("nedtael");
+    if (nt) {
+      const tik = () => {
+        const ms = Math.max(0, mål - new Date()), d = Math.floor(ms / 864e5), t = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, s = Math.floor(ms / 1e3) % 60;
+        nt.innerHTML = [[d, "dage"], [t, "timer"], [m, "min"], [s, "sek"]].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join("");
+      };
+      tik(); setInterval(tik, 1000);
+    }
+    // Afsløring ved scroll
+    const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("set"); io.unobserve(e.target); } }), { threshold: .12 }) : null;
+    side.querySelectorAll(".skjul").forEach((el) => (io ? io.observe(el) : el.classList.add("set")));
     // Ønskeliste med reservation
     const ol = side.querySelector(".ol");
     const tegn = () => {
