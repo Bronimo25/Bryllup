@@ -897,6 +897,7 @@
     ["Slut kl. 23", "Ingen abefest til langt ud på natten. Ingen vil være dårlige dagen efter."],
     ["Sjovt frem for store taler", "Sjove indslag og små overraskelser i stedet for lange taler."],
     ["1 overnatning", "I er enige om, at én overnatning stadig er en god idé."],
+    ["Intimt (Runes ønske)", "Rune behøver ikke have alle 50-60 gæster med og vil gerne have det mere intimt. Lærkes holdning er ikke aftalt endnu."],
     ["Anderledes og unikt", "Gerne udlandet, men Danmark er også fint, bare ikke det traditionelle."]
   ];
   const SPOERGSMAAL = [

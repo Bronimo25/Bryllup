@@ -135,6 +135,13 @@
     "beskrivelse": "En tydelig og hyggelig afslutning kl. 23, så ingen er trætte eller dårlige dagen efter.",
     "forslag_af": "Claude",
     "sortering": 12
+   },
+   {
+    "kategori": "Retning",
+    "titel": "Et helt hus for jer selv",
+    "beskrivelse": "Lej et sted med 1 overnatning, vielse i haven, og mad og leg sammen til kl. 23. Intimt og uden hast, med børnene helt i centrum.",
+    "forslag_af": "Claude",
+    "sortering": 13
    }
 ].map((r) => ({ ...r, stemme_rune: null, stemme_laerke: null, noter: "" }));
 

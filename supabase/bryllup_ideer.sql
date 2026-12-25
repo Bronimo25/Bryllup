@@ -13,10 +13,13 @@ create table if not exists public.bryllup_ideer (
   created_at timestamptz default now(), updated_at timestamptz default now()
 );
 alter table public.bryllup_ideer enable row level security;
+drop policy if exists "allowed users all bryllup_ideer" on public.bryllup_ideer;
 create policy "allowed users all bryllup_ideer" on public.bryllup_ideer
   for all to authenticated using (is_allowed_user()) with check (is_allowed_user());
 
-insert into public.bryllup_ideer (kategori, titel, beskrivelse, forslag_af, sortering) values
+-- Kan køres flere gange: idéer med samme titel lægges ikke ind to gange.
+insert into public.bryllup_ideer (kategori, titel, beskrivelse, forslag_af, sortering)
+select * from (values
   ('Retning', 'Minifestival i det fri', 'Telte eller hytter, foodtrucks, lege og bål. Lærke i hvid kjole midt i det hele, og børnene løber rundt som en del af det.', 'Claude', 1),
   ('Retning', 'Langbord i udlandet', 'Vielse sidst på eftermiddagen, ét langt bord under lyskæder og fælles morgenmad dagen efter.', 'Claude', 2),
   ('Retning', 'Brunchbryllup', 'Vielse om formiddagen, fest hele dagen og rolig aften. Børnene er friske til det hele, og alle er hjemme i god tid.', 'Claude', 3),
@@ -28,4 +31,7 @@ insert into public.bryllup_ideer (kategori, titel, beskrivelse, forslag_af, sort
   ('Indslag i stedet for taler', 'Tryllekunstner', 'Underholdning ved bordene mellem retterne, som både børn og voksne holder af.', 'Claude', 9),
   ('Indslag i stedet for taler', 'Fælles sang', 'Én fælles sang, hvor alle synger med, i stedet for lange taler.', 'Claude', 10),
   ('Indslag i stedet for taler', 'Kort film lavet af børnene', 'En lille film med børnenes egne ord om jer, vist under middagen.', 'Claude', 11),
-  ('Afslutning kl. 23', 'Sidste fælles dans, stjernekastere og natmad med hjem', 'En tydelig og hyggelig afslutning kl. 23, så ingen er trætte eller dårlige dagen efter.', 'Claude', 12);
+  ('Afslutning kl. 23', 'Sidste fælles dans, stjernekastere og natmad med hjem', 'En tydelig og hyggelig afslutning kl. 23, så ingen er trætte eller dårlige dagen efter.', 'Claude', 12),
+  ('Retning', 'Et helt hus for jer selv', 'Lej et sted med 1 overnatning, vielse i haven, og mad og leg sammen til kl. 23. Intimt og uden hast, med børnene helt i centrum.', 'Claude', 13)
+) as v(kategori, titel, beskrivelse, forslag_af, sortering)
+where not exists (select 1 from public.bryllup_ideer i where i.titel = v.titel);
