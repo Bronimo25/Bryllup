@@ -879,7 +879,73 @@
     sek.querySelectorAll(".ol-kort").forEach((el) => (el.onclick = (e) => { if (!e.target.closest("a")) aabn("oenskeliste", ol.find((x) => String(x.id) === el.dataset.id)); }));
   }
 
-  const EGNE = { bordplan, gaesteside, tjekliste, overblik, oenskeliste };
+  // ---------- Idéer (brainstorm med stemmer) ----------
+  const IDE_KAT = ["Retning", "Indslag i stedet for taler", "Afslutning kl. 23", "Andet"];
+  const STEMMER = [["Elsker", "❤️"], ["Måske", "🤔"], ["Nej", "✖️"]];
+  const PERSONER = [["rune", "Rune"], ["laerke", "Lærke"]];
+  MODULER.ideer = { table: "bryllup_ideer", ny: "Tilføj idé",
+    felter: [
+      { k: "titel", l: "Idé", req: true },
+      { k: "kategori", l: "Type", t: "select", o: IDE_KAT },
+      { k: "forslag_af", l: "Foreslået af", t: "select", o: ["Rune", "Lærke", "Claude"] },
+      { k: "beskrivelse", l: "Beskrivelse", t: "textarea" },
+      { k: "noter", l: "Jeres tanker om idéen", t: "textarea" }],
+    nyStandard: (rows) => ({ sortering: Math.max(0, ...rows.map((r) => r.sortering || 0)) + 1 }) };
+  const ideFilter = { kat: "" };
+  const FORDEL = [
+    ["Lærkes drøm", "Lærke i en flot hvid kjole, og børnene med som brudepige og brudedreng, en del af det hele."],
+    ["Slut kl. 23", "Ingen abefest til langt ud på natten. Ingen vil være dårlige dagen efter."],
+    ["Sjovt frem for store taler", "Sjove indslag og små overraskelser i stedet for lange taler."],
+    ["1 overnatning", "I er enige om, at én overnatning stadig er en god idé."],
+    ["Intimt (Runes ønske)", "Rune behøver ikke have alle 50-60 gæster med og vil gerne have det mere intimt. Lærkes holdning er ikke aftalt endnu."],
+    ["Anderledes og unikt", "Gerne udlandet, men Danmark er også fint, bare ikke det traditionelle."]
+  ];
+  const SPOERGSMAAL = [
+    "Hvilket øjeblik vil I helst huske om 20 år?",
+    "Hvad ville I være lettede over at slippe for?",
+    "Er udlandet vigtigere, end at alle 50-60 kan komme med?"
+  ];
+  async function ideer() {
+    const sek = $("#view-ideer");
+    try { data.ideer = await db.list("bryllup_ideer"); }
+    catch (e) { sek.innerHTML = `<p class="error">${esc(e.message)}</p><p class="hint">Hvis tabellen mangler, skal filen supabase/bryllup_ideer.sql køres i Supabase.</p>`; return; }
+    const alle = data.ideer.slice().sort((a, b) => (a.sortering ?? 99) - (b.sortering ?? 99));
+    const rows = alle.filter((r) => !ideFilter.kat || r.kategori === ideFilter.kat);
+    const begge = (r) => r.stemme_rune === "Elsker" && r.stemme_laerke === "Elsker";
+    const kats = [...new Set([...IDE_KAT, ...alle.map((r) => r.kategori)])].filter((k) => rows.some((r) => r.kategori === k));
+    const stemmeRaekke = (r, [k, navn]) => `<div class="ide-stemme"><span>${navn}</span>${STEMMER.map(([v, ik]) =>
+      `<button class="${r["stemme_" + k] === v ? "on " + v.toLowerCase().replace("å", "aa") : ""}" data-id="${esc(r.id)}" data-p="${k}" data-v="${v}" title="${v}" aria-pressed="${r["stemme_" + k] === v}">${ik} ${v}</button>`).join("")}</div>`;
+    sek.innerHTML = `
+      <div class="toolbar"><h2>Idéer</h2><span class="spacer"></span>
+        <div class="tj-filter">${[["", "Alle"], ...IDE_KAT.map((k) => [k, k])].map(([k, l]) => `<button data-kat="${esc(k)}" class="${ideFilter.kat === k ? "on" : ""}">${esc(l)}</button>`).join("")}</div>
+        <button class="primary ide-add">+ Tilføj idé</button></div>
+      <div class="ide-top">
+        <div class="card"><h3>Det vigtigste for jer</h3>
+          ${FORDEL.map(([t, b]) => `<p class="ide-fordel"><b>${esc(t)}.</b> ${esc(b)}</p>`).join("")}</div>
+        <div class="card"><h3>Tre ting at tale om</h3>
+          <ol class="ide-spm">${SPOERGSMAAL.map((q) => `<li>${esc(q)}</li>`).join("")}</ol>
+          <p class="hint">Tryk på en idé for at ændre den eller skrive jeres tanker. Stem hver for sig herunder, så ser I, hvor I er enige.</p></div>
+      </div>
+      ${kats.map((k) => `<h3 class="ide-kat">${esc(k)}</h3><div class="ide-grid">${rows.filter((r) => r.kategori === k).map((r) =>
+        `<div class="card ide-kort ${begge(r) ? "begge" : ""}" data-id="${esc(r.id)}">
+          <div class="ide-hoved"><h4>${esc(r.titel)}</h4>${begge(r) ? '<span class="pill st-booket">Begge elsker den</span>' : ""}</div>
+          ${r.beskrivelse ? `<p>${esc(r.beskrivelse)}</p>` : ""}
+          ${r.noter ? `<p class="ide-noter">${esc(r.noter)}</p>` : ""}
+          <small class="muted">Foreslået af ${esc(r.forslag_af || "")}</small>
+          ${PERSONER.map((p) => stemmeRaekke(r, p)).join("")}
+        </div>`).join("")}</div>`).join("") || '<p class="hint">Ingen idéer endnu. Tryk "+ Tilføj idé".</p>'}`;
+    sek.querySelectorAll("[data-kat]").forEach((b) => (b.onclick = () => { ideFilter.kat = b.dataset.kat; ideer(); }));
+    $(".ide-add", sek).onclick = () => aabn("ideer", null);
+    sek.querySelectorAll(".ide-kort").forEach((el) => (el.onclick = (e) => { if (!e.target.closest("button")) aabn("ideer", data.ideer.find((x) => String(x.id) === el.dataset.id)); }));
+    sek.querySelectorAll(".ide-stemme button").forEach((b) => (b.onclick = async () => {
+      const r = data.ideer.find((x) => String(x.id) === b.dataset.id), f = "stemme_" + b.dataset.p;
+      r[f] = r[f] === b.dataset.v ? null : b.dataset.v;
+      try { await db.save("bryllup_ideer", r, [f]); ideer(); }
+      catch (err) { toast("Kunne ikke gemme: " + err.message, true); ideer(); }
+    }));
+  }
+
+  const EGNE = { ideer, bordplan, gaesteside, tjekliste, overblik, oenskeliste };
   const gammelHent = hent;
   hent = async (navn) => (navn === "borde" ? bordplan() : EGNE[navn] ? EGNE[navn]() : gammelHent(navn));
 

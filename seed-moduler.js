@@ -51,7 +51,101 @@
     ["Lørdag", "00:00", "Natmad", true], ["Søndag", "10:00", "Brunch", true]
   ].map(([dag, tid, punkt, vis_gaester]) => ({ dag, tid, slut: "", punkt, sted: "", ansvarlig: "", noter: "", vis_gaester }));
 
-  const api = { bryllup_budget: budget, bryllup_tjekliste: tjek, bryllup_gaester: [], bryllup_leverandoerer: [], bryllup_program: program, bryllup_borde: [] };
+  const ideer = [
+   {
+    "kategori": "Retning",
+    "titel": "Minifestival i det fri",
+    "beskrivelse": "Telte eller hytter, foodtrucks, lege og bål. Lærke i hvid kjole midt i det hele, og børnene løber rundt som en del af det.",
+    "forslag_af": "Claude",
+    "sortering": 1
+   },
+   {
+    "kategori": "Retning",
+    "titel": "Langbord i udlandet",
+    "beskrivelse": "Vielse sidst på eftermiddagen, ét langt bord under lyskæder og fælles morgenmad dagen efter.",
+    "forslag_af": "Claude",
+    "sortering": 2
+   },
+   {
+    "kategori": "Retning",
+    "titel": "Brunchbryllup",
+    "beskrivelse": "Vielse om formiddagen, fest hele dagen og rolig aften. Børnene er friske til det hele, og alle er hjemme i god tid.",
+    "forslag_af": "Claude",
+    "sortering": 3
+   },
+   {
+    "kategori": "Retning",
+    "titel": "Bryllup som en rejse",
+    "beskrivelse": "Gæsterne følger jer fra sted til sted med vielse, mad og fest hver sin plads, for eksempel med veteranbus eller båd.",
+    "forslag_af": "Claude",
+    "sortering": 4
+   },
+   {
+    "kategori": "Retning",
+    "titel": "Overraskelsesbryllup",
+    "beskrivelse": "Gæsterne tror, de skal til familiefest, og så kommer Lærke ind i kjolen med børnene foran.",
+    "forslag_af": "Claude",
+    "sortering": 5
+   },
+   {
+    "kategori": "Retning",
+    "titel": "Lille vielse, stor hygge",
+    "beskrivelse": "Kun jer og børnene til selve vielsen, måske i udlandet, og fest med alle bagefter.",
+    "forslag_af": "Claude",
+    "sortering": 6
+   },
+   {
+    "kategori": "Indslag i stedet for taler",
+    "titel": "Quiz om jer",
+    "beskrivelse": "Gæsterne gætter på jeres historie. Det er sjovt, kort og samler hele salen.",
+    "forslag_af": "Claude",
+    "sortering": 7
+   },
+   {
+    "kategori": "Indslag i stedet for taler",
+    "titel": "Gæsternes minutkonkurrencer",
+    "beskrivelse": "Små sjove dyster mellem bordene, hvor børnene også kan være med.",
+    "forslag_af": "Claude",
+    "sortering": 8
+   },
+   {
+    "kategori": "Indslag i stedet for taler",
+    "titel": "Tryllekunstner",
+    "beskrivelse": "Underholdning ved bordene mellem retterne, som både børn og voksne holder af.",
+    "forslag_af": "Claude",
+    "sortering": 9
+   },
+   {
+    "kategori": "Indslag i stedet for taler",
+    "titel": "Fælles sang",
+    "beskrivelse": "Én fælles sang, hvor alle synger med, i stedet for lange taler.",
+    "forslag_af": "Claude",
+    "sortering": 10
+   },
+   {
+    "kategori": "Indslag i stedet for taler",
+    "titel": "Kort film lavet af børnene",
+    "beskrivelse": "En lille film med børnenes egne ord om jer, vist under middagen.",
+    "forslag_af": "Claude",
+    "sortering": 11
+   },
+   {
+    "kategori": "Afslutning kl. 23",
+    "titel": "Sidste fælles dans, stjernekastere og natmad med hjem",
+    "beskrivelse": "En tydelig og hyggelig afslutning kl. 23, så ingen er trætte eller dårlige dagen efter.",
+    "forslag_af": "Claude",
+    "sortering": 12
+   },
+   {
+    "kategori": "Retning",
+    "titel": "Et helt hus for jer selv",
+    "beskrivelse": "Lej et sted med 1 overnatning, vielse i haven, og mad og leg sammen til kl. 23. Intimt og uden hast, med børnene helt i centrum.",
+    "forslag_af": "Claude",
+    "sortering": 13
+   }
+].map((r) => ({ ...r, stemme_rune: null, stemme_laerke: null, noter: "" }));
+
+  const api = { bryllup_ideer: ideer, bryllup_budget: budget, bryllup_tjekliste: tjek, bryllup_gaester: [], bryllup_leverandoerer: [], bryllup_program: program, bryllup_borde: [] };
   if (typeof module !== "undefined") module.exports = api;
   else root.SEED_MODULER = api;
 })(this);

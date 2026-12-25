@@ -505,7 +505,7 @@
 
   let aktivVisning = "overblik";
   const TITLER = { overblik: "Overblik", lokationer: "Lokationer", sammenlign: "Sammenlign", gaester: "Gæster", overnatning: "Overnatning",
-    bordplan: "Bordplan", budget: "Budget", tjekliste: "Tjekliste", program: "Tidsplan", leverandoerer: "Leverandører", oenskeliste: "Ønskeliste", gaesteside: "Gæsteside" };
+    bordplan: "Bordplan", budget: "Budget", tjekliste: "Tjekliste", program: "Tidsplan", leverandoerer: "Leverandører", ideer: "Idéer", oenskeliste: "Ønskeliste", gaesteside: "Gæsteside" };
   function showView(v) {
     aktivVisning = v;
     document.title = (TITLER[v] ? TITLER[v] + " · " : "") + "Bryllup";

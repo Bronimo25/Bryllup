@@ -587,3 +587,24 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 }
 .side-box label, .budget-line { color: #6a4943; }
 @media (prefers-color-scheme: dark) { .side-box label, .budget-line { color: #e4bdb5; } }
+
+/* Idéer */
+.ide-top { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; margin-bottom: 8px; }
+.ide-top h3 { margin-top: 0; }
+.ide-fordel { margin: 6px 0; font-size: .92rem; }
+.ide-spm { margin: 6px 0; padding-left: 20px; } .ide-spm li { margin: 6px 0; }
+.ide-kat { margin: 22px 0 10px; font-size: 1.4rem; }
+.ide-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+.ide-kort { cursor: pointer; display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.ide-kort.begge { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft, #f3e3e0); }
+.ide-hoved { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+.ide-hoved h4 { margin: 0; font-size: 1.15rem; }
+.ide-kort p { margin: 0; font-size: .9rem; color: var(--muted); }
+.ide-kort .ide-noter { color: var(--ink); font-style: italic; }
+.ide-stemme { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ide-stemme > span { width: 48px; font-size: .85rem; color: var(--muted); }
+.ide-stemme button { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 99px; padding: 3px 10px; font: inherit; font-size: .82rem; cursor: pointer; }
+.ide-stemme button.on.elsker { background: #f6dcd8; border-color: var(--accent); }
+.ide-stemme button.on.maaske { background: #f7ecd2; border-color: var(--taet); }
+.ide-stemme button.on.nej { background: var(--line); border-color: var(--muted); }
+@media (max-width: 800px) { .ide-top { grid-template-columns: 1fr; } }
