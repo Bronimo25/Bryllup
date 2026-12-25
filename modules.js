@@ -455,7 +455,7 @@
   const BORD_FARVER = ["#f4dfe3", "#f8e8c8", "#dfeadf", "#dde6f3", "#e9dff3", "#ffffff"];
   const BORD_GEM = ["navn", "pladser", "form", "sortering", "x", "y", "bredde", "hoejde", "rotation", "farve"];
   MODULER.borde = { table: "bryllup_borde", ny: "Tilføj bord", felter: [{ k: "navn", l: "Bordnavn", req: true }] };
-  const bp = { valgt: null, rum: { bredde: 14, laengde: 9 }, zoom: Number(localStorage.getItem("bryllup.bpzoom")) || 1 };
+  const bp = { valgt: null, rum: { bredde: 14, laengde: 9 }, zoom: Number(localStorage.getItem("bryllup.bpzoom2")) || 1, auto: !localStorage.getItem("bryllup.bpzoom2") };
   const SKALA = 44; // pixel pr. meter ved zoom 1
   const rund1 = (v) => Math.round(v * 10) / 10;
 
@@ -535,7 +535,8 @@
       <div class="bp-akt"><button class="bp-dup">Kopiér</button><button class="bp-slet danger">Slet</button></div>`;
     sek.innerHTML = `
       <div class="toolbar"><h2>Bordplan</h2><span class="spacer"></span>
-        <label class="bp-zoom">Zoom <input type="range" id="bp-zoom" min="0.4" max="2" step="0.1" value="${bp.zoom}"></label>
+        <label class="bp-zoom">Zoom <input type="range" id="bp-zoom" min="0.3" max="3" step="0.05" value="${bp.zoom}"></label>
+        <button class="bp-fit">Tilpas til skærm</button><button class="bp-full">${$("#view-bordplan").classList.contains("bp-fuld") ? "Luk fuld skærm" : "Fuld skærm"}</button>
         <button class="bp-rum">Salens størrelse: ${bp.rum.bredde} × ${bp.rum.laengde} m</button></div>
       <div class="bp-paletter"><span class="muted">Tilføj:</span> ${BORD_FORMER.map((f) => `<button class="bp-add" data-form="${f}">+ ${f}</button>`).join("")}</div>
       <div class="stats">
@@ -553,6 +554,11 @@
           ${borde.map(obj).join("") || '<p class="hint" style="padding:20px">Ingen borde endnu. Brug knapperne ovenfor.</p>'}</div></div>
         <div class="bp-insp card">${insp}</div>
       </div>`;
+    if (bp.auto) { // tilpas salen til det tilgængelige areal
+      const w = $(".bp-sal-wrap", sek), fit = Math.min((w.clientWidth - 24) / (bp.rum.bredde * SKALA), (w.clientHeight - 24) / (bp.rum.laengde * SKALA));
+      const z = Math.round(Math.min(3, Math.max(0.3, fit)) * 20) / 20;
+      if (Math.abs(z - bp.zoom) > 0.04) { bp.zoom = z; return tegnBordplan(); }
+    }
     bindBordplan(S);
   }
 
@@ -575,11 +581,15 @@
       d.ondrop = (e) => { e.preventDefault(); d.classList.remove("over-drop"); flyt(e.dataTransfer.getData("text/plain"), d.dataset.bord); };
     });
     // Zoom og salens størrelse
-    $("#bp-zoom", sek).oninput = (e) => { bp.zoom = Number(e.target.value); localStorage.setItem("bryllup.bpzoom", bp.zoom); tegnBordplan(); };
+    $("#bp-zoom", sek).oninput = (e) => { bp.zoom = Number(e.target.value); bp.auto = false; localStorage.setItem("bryllup.bpzoom2", bp.zoom); tegnBordplan(); };
+    $(".bp-fit", sek).onclick = () => { bp.auto = true; localStorage.removeItem("bryllup.bpzoom2"); bp.zoom = 0; tegnBordplan(); };
+    $(".bp-full", sek).onclick = () => { sek.classList.toggle("bp-fuld"); tegnBordplan(); };
+    if (!window.__bpEsc) { window.__bpEsc = true; document.addEventListener("keydown", (e) => { const s = $("#view-bordplan"); if (e.key === "Escape" && s.classList.contains("bp-fuld")) { s.classList.remove("bp-fuld"); tegnBordplan(); } }); }
     $(".bp-rum", sek).onclick = async () => {
       const b = parseFloat(prompt("Salens bredde i meter:", bp.rum.bredde)), l = parseFloat(prompt("Salens længde i meter:", bp.rum.laengde));
       if (!(b >= 4 && l >= 4)) return;
       bp.rum = { bredde: b, laengde: l };
+      bp.auto = !localStorage.getItem("bryllup.bpzoom2");
       tegnBordplan();
       try { await B.info.set("bordplan", bp.rum); } catch (err) { alert("Kunne ikke gemme: " + err.message); }
     };
