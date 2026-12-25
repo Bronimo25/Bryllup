@@ -3,7 +3,8 @@
   const STATUSER = ["Idé", "Undersøgt", "Kontaktet", "Besøgt", "Tilbud modtaget", "Favorit", "Fravalgt", "Booket"];
   const FELTER = ["navn", "omraade", "status", "prisaar", "pris_pr_person", "tillaeg_pr_person", "leje",
     "faste_tillaeg", "min_gaester", "max_gaester", "vaerelser", "vaerelsespris", "fredag", "soendag",
-    "kontakt", "telefon", "email", "hjemmeside", "prislink", "noter", "fordele", "ulemper"];
+    "kontakt", "telefon", "email", "hjemmeside", "prislink", "noter", "fordele", "ulemper",
+    "land", "valuta", "original_pris", "gaeste_transport", "vielsesform"];
   const TAL = ["prisaar", "pris_pr_person", "tillaeg_pr_person", "leje", "faste_tillaeg", "min_gaester", "max_gaester", "vaerelser"];
   const BOOL = ["fredag", "soendag"];
 
@@ -216,7 +217,7 @@
         <div class="lok-head">
           <div>
             <h3><span class="rank">#${rangNr(l)}</span> ${esc(l.navn)}</h3>
-            <div class="sub">${esc(l.omraade)} · <span class="pill">${esc(l.status || "Idé")}</span> ${kar(l) !== null ? `<span class="karakter">${karTxt(l)}</span>` : ""}</div>
+            <div class="sub">${esc(l.omraade)}${l.land && l.land !== "Danmark" ? ` <span class="pill land">${esc(l.land)}</span>` : ""} · <span class="pill">${esc(l.status || "Idé")}</span> ${kar(l) !== null ? `<span class="karakter">${karTxt(l)}</span>` : ""}</div>
           </div>
           <label class="pick" title="Vis i sammenligning"><input type="checkbox" ${fravalgtISammenligning.has(l.id) ? "" : "checked"}></label>
         </div>
@@ -269,7 +270,7 @@
         <td class="rankcell">${kanTraekke ? '<span class="handle" title="Træk for at ændre rækkefølge">⠿</span>' : ""}<b>${rangNr(l)}</b>
           <span class="mvs"><button class="mv" data-d="-1" title="Rangér højere">▲</button><button class="mv" data-d="1" title="Rangér lavere">▼</button></span></td>
         <td>${billeder(l)[0] ? `<img class="thumb" src="${esc(billeder(l)[0])}" alt="" loading="lazy">${billeder(l).length > 1 ? `<small class="muted">+${billeder(l).length - 1}</small>` : ""}` : '<span class="thumb empty"></span>'}</td>
-        <td class="name">${esc(l.navn)}${adv.length ? ` <span class="warn-dot" title="${esc(adv.join(" · "))}">!</span>` : ""}<div class="sub">${esc(l.omraade)}</div></td>
+        <td class="name">${esc(l.navn)}${adv.length ? ` <span class="warn-dot" title="${esc(adv.join(" · "))}">!</span>` : ""}<div class="sub">${esc(l.omraade)}${l.land && l.land !== "Danmark" ? " · " + esc(l.land) : ""}</div></td>
         <td><span class="pill">${esc(l.status || "Idé")}</span></td>
         <td>${kar(l) !== null ? `<span class="karakter">${karTxt(l)}</span>` : ""}</td>
         <td class="r">${n(l.pris_pr_person)}</td>
@@ -390,6 +391,10 @@
     const rows = sorteret().filter((l) => !fravalgtISammenligning.has(l.id));
     const linjer = [
       ["Område", (l) => esc(l.omraade)],
+      ["Land", (l) => esc(l.land || "Danmark")],
+      ["Oprindelig pris", (l) => esc(l.original_pris) || (l.valuta && l.valuta !== "DKK" ? "?" : "kr")],
+      ["Rejse for gæster", (l) => esc(l.gaeste_transport) || "?"],
+      ["Vielsesform", (l) => esc(l.vielsesform) || "?"],
       ["Status", (l) => esc(l.status)],
       ["Prisår", (l) => l.prisaar || "?"],
       [`Total ved ${gaester} (prisår)`, (l) => Calc.kr(Calc.total(l, gaester))],
@@ -429,7 +434,7 @@
     KRITERIER.forEach(([k]) => (form.elements["kar_" + k].value = String((l && l.karakterer || {})[k] || "")));
     renderGalleri();
     for (const f of FELTER) {
-      const v = l ? l[f] : (f === "status" ? "Idé" : "");
+      const v = l ? l[f] : (f === "status" ? "Idé" : f === "land" ? "Danmark" : f === "valuta" ? "DKK" : "");
       form.elements[f].value = v === null || v === undefined ? "" : String(v);
     }
     dlg.showModal();
